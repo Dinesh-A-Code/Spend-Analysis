@@ -46,6 +46,13 @@ export default {
         'nav-surface': '#F9F9F9',
         'primary-container': '#1c1d23',
         'primary': '#c7c6ce',
+        // Primary button tokens from the Stitch design references. Without these,
+        // bg-primary-fixed / text-on-primary(-fixed) classes compile to nothing and
+        // primary CTAs render with no fill or with unreadable light-on-light text.
+        'on-primary': '#2f3036',
+        'primary-fixed': '#e3e1ea',
+        'primary-fixed-dim': '#c7c6ce',
+        'on-primary-fixed': '#1a1b21',
         'secondary': '#c6c6ce'
       },
       fontFamily: {

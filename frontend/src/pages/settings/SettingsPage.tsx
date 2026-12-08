@@ -7,7 +7,7 @@ import type { ConnectedAccount } from '../../types/index.js';
 type DesktopSection = 'all' | 'profile' | 'financial' | 'privacy' | 'security';
 
 export const SettingsPage: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshAccounts } = useAuth();
   const navigate = useNavigate();
 
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
@@ -63,7 +63,8 @@ export const SettingsPage: React.FC = () => {
         text: `Consent for ${accountToRevoke.institution_name} has been revoked. Future data sync is disabled.`,
       });
       setAccountToRevoke(null);
-      await loadData();
+      // Keep the shared auth account list in sync so Dashboard reflects the change.
+      await Promise.all([loadData(), refreshAccounts()]);
     } catch (err) {
       setActionMessage({
         type: 'error',
@@ -83,7 +84,9 @@ export const SettingsPage: React.FC = () => {
         type: 'success',
         text: res.message || 'All stored financial data has been permanently cleared.',
       });
-      await loadData();
+      // Refresh the shared account list too; otherwise Dashboard keeps the stale
+      // accounts and renders a populated ₹0 layout instead of the empty state.
+      await Promise.all([loadData(), refreshAccounts()]);
       setTimeout(() => {
         navigate('/dashboard');
       }, 1200);
