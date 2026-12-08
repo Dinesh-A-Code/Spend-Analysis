@@ -9,6 +9,10 @@ import type {
   AIInsight,
 } from '../../types/index.js';
 
+// Analysis anchor date. The demo/sandbox dataset is centred on this date
+// (see AGENTS.md §14); swap for the current date once live data is used.
+const ANCHOR_DATE = '2026-08-31';
+
 const CATEGORY_COLORS: Record<string, string> = {
   Food: '#3B82F6',
   Shopping: '#8B5CF6',
@@ -37,7 +41,7 @@ export const AnalyticsPage: React.FC = () => {
     try {
       setIsLoading(true);
       const [upiRes, trendsRes, insightsRes] = await Promise.all([
-        api.getUPIAnalysis(period, '2026-08-31'),
+        api.getUPIAnalysis(period, ANCHOR_DATE),
         api.getTrends(),
         api.getInsights(),
       ]);
@@ -66,6 +70,7 @@ export const AnalyticsPage: React.FC = () => {
 
   const categoryBreakdown = analyticsData?.category_breakdown ?? {};
   const categoriesEntries = Object.entries(categoryBreakdown).filter(([, amount]) => amount > 0);
+
   const totalCatSpend = categoriesEntries.reduce((sum, [, amount]) => sum + amount, 0);
 
   const formatPercentage = (amount: number, total: number): string => {
@@ -105,6 +110,37 @@ export const AnalyticsPage: React.FC = () => {
     ];
     return names[(mNum || 1) - 1] || 'Month';
   };
+
+  // Month-on-month change, computed from the trends data. Shown only for the
+  // monthly period and only when the previous calendar month has data (spec:
+  // run comparisons only when a valid previous-month comparison exists).
+  const monthOverMonthPct = ((): number | null => {
+    if (period !== 'monthly') return null;
+    const anchor = new Date(`${ANCHOR_DATE}T00:00:00`);
+    const curYear = anchor.getFullYear();
+    const curMonth = anchor.getMonth() + 1;
+    const prevYear = curMonth === 1 ? curYear - 1 : curYear;
+    const prevMonth = curMonth === 1 ? 12 : curMonth - 1;
+    const find = (y: number, m: number) =>
+      trends.find((t) => Number(t.year) === y && Number(t.month) === m);
+    const prev = find(prevYear, prevMonth);
+    const prevVal = Number(prev?.expenses ?? prev?.total_expenses ?? 0);
+    if (!prev || prevVal <= 0) return null;
+    return ((totalSpending - prevVal) / prevVal) * 100;
+  })();
+
+  // Most recent five months, oldest first.
+  const visibleTrends = trends.slice(-5);
+  const trendRangeLabel = (() => {
+    if (visibleTrends.length === 0) return '';
+    const short = (t: MonthlyTrendItem) => getMonthName(t).slice(0, 3);
+    const first = visibleTrends[0];
+    const last = visibleTrends[visibleTrends.length - 1];
+    if (visibleTrends.length === 1) return `${short(first)} ${last.year}`;
+    return first.year === last.year
+      ? `${short(first)} – ${short(last)} ${last.year}`
+      : `${short(first)} ${first.year} – ${short(last)} ${last.year}`;
+  })();
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -205,15 +241,27 @@ export const AnalyticsPage: React.FC = () => {
                   ₹{totalSpending.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="flex items-center gap-2 bg-surface-container px-3.5 py-1.5 rounded-full border border-border-subtle">
-                <span className="material-symbols-outlined text-status-warning text-sm icon-filled">
-                  arrow_upward
-                </span>
-                <span className="font-label-bold text-label-bold text-status-warning">12.4%</span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant ml-0.5">
-                  vs last month
-                </span>
-              </div>
+              {monthOverMonthPct !== null && (
+                <div className="flex items-center gap-2 bg-surface-container px-3.5 py-1.5 rounded-full border border-border-subtle">
+                  <span
+                    className={`material-symbols-outlined text-sm icon-filled ${
+                      monthOverMonthPct > 0 ? 'text-status-warning' : 'text-status-success'
+                    }`}
+                  >
+                    {monthOverMonthPct > 0 ? 'arrow_upward' : 'arrow_downward'}
+                  </span>
+                  <span
+                    className={`font-label-bold text-label-bold ${
+                      monthOverMonthPct > 0 ? 'text-status-warning' : 'text-status-success'
+                    }`}
+                  >
+                    {Math.abs(monthOverMonthPct).toFixed(1)}%
+                  </span>
+                  <span className="font-body-sm text-body-sm text-on-surface-variant ml-0.5">
+                    vs last month
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Category Breakdown Donut */}
@@ -270,14 +318,14 @@ export const AnalyticsPage: React.FC = () => {
                   Spending trend
                 </h3>
                 <span className="text-metadata text-metadata text-text-secondary">
-                  Jan – Apr 2026
+                  {trendRangeLabel}
                 </span>
               </div>
               <div className="flex-1 flex items-end justify-between gap-3 h-44 pt-4 border-b border-border-subtle pb-2">
                 {trends.length === 0 ? (
                   <p className="text-body-sm text-text-secondary m-auto">No historical trends available.</p>
                 ) : (
-                  trends.slice(0, 5).map((trend, idx) => {
+                  visibleTrends.map((trend, idx) => {
                     const expenseVal = Number(trend.expenses ?? trend.total_expenses ?? 0);
                     const heightPct = Math.max(
                       15,
@@ -337,9 +385,8 @@ export const AnalyticsPage: React.FC = () => {
                         <p className="font-body-lg text-body-lg text-text-primary font-medium">
                           {cat}
                         </p>
-                        <p className="font-body-sm text-body-sm text-status-warning flex items-center">
-                          <span className="material-symbols-outlined text-sm mr-1">trending_up</span>
-                          ↑{cat === 'Food' ? '24%' : '8%'}
+                        <p className="font-body-sm text-body-sm text-text-secondary">
+                          {totalSpending > 0 ? ((amount / totalSpending) * 100).toFixed(1) : '0.0'}% of spending
                         </p>
                       </div>
                     </div>
@@ -380,7 +427,7 @@ export const AnalyticsPage: React.FC = () => {
                   </div>
                   {upiSources['Unknown/Other'] > 0 && (
                     <div className="flex items-center justify-between p-3.5 border-l-4 border-outline bg-surface-container rounded-r-xl">
-                      <span className="font-body-lg text-body-lg text-on-surface">Other</span>
+                      <span className="font-body-lg text-body-lg text-on-surface">Unknown/Other</span>
                       <span className="font-body-lg text-body-lg font-semibold text-on-surface">
                         ₹{upiSources['Unknown/Other'].toLocaleString('en-IN')}
                       </span>

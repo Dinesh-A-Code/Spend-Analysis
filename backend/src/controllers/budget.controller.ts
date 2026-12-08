@@ -1,6 +1,7 @@
 import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { BudgetService } from '../services/budget.service.js';
+import { InsightsEngineService } from '../services/insights_engine.service.js';
 
 export class BudgetController {
   public static async getBudgets(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -36,6 +37,14 @@ export class BudgetController {
       }
 
       const updated = await BudgetService.setBudget(userId, category, Number(limit_amount));
+
+      // Budget limits feed the budget-violation and food-delivery rules, so the
+      // insight feed must be regenerated or it keeps stale over-budget alerts.
+      try {
+        await InsightsEngineService.recalculateInsights(userId);
+      } catch (recalcError) {
+        console.error('[Budget] Insight recalculation failed:', recalcError);
+      }
 
       res.status(200).json({
         success: true,
