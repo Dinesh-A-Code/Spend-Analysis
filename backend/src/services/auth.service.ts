@@ -1,6 +1,19 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { db } from '../db/database.js';
+
+/**
+ * An auth failure caused by the user's input (bad credentials, invalid fields,
+ * duplicate email). Anything else thrown from this service is an internal or
+ * infrastructure failure (e.g. database unreachable) and must not be reported
+ * to the client as "invalid credentials".
+ */
+export class AuthValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthValidationError';
+  }
+}
 import {
   type User,
   type UserProfileResponse,
@@ -37,21 +50,21 @@ export class AuthService {
     const name = data.name.trim();
 
     if (!email || !email.includes('@')) {
-      throw new Error('Please provide a valid email address.');
+      throw new AuthValidationError('Please provide a valid email address.');
     }
 
     if (!data.password || data.password.length < 6) {
-      throw new Error('Password must be at least 6 characters long.');
+      throw new AuthValidationError('Password must be at least 6 characters long.');
     }
 
     if (!name) {
-      throw new Error('Name is required.');
+      throw new AuthValidationError('Name is required.');
     }
 
     // Check if user exists
     const existing = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE email = $1', [email]);
     if (existing) {
-      throw new Error('An account with this email already exists.');
+      throw new AuthValidationError('An account with this email already exists.');
     }
 
     // Hash password
@@ -87,7 +100,7 @@ export class AuthService {
     const email = data.email.trim().toLowerCase();
 
     if (!email || !data.password) {
-      throw new Error('Email and password are required.');
+      throw new AuthValidationError('Email and password are required.');
     }
 
     const user = await db.queryOne<User>(`
@@ -96,12 +109,12 @@ export class AuthService {
     `, [email]);
 
     if (!user) {
-      throw new Error('Invalid email or password.');
+      throw new AuthValidationError('Invalid email or password.');
     }
 
     const isMatch = bcrypt.compareSync(data.password, user.password_hash);
     if (!isMatch) {
-      throw new Error('Invalid email or password.');
+      throw new AuthValidationError('Invalid email or password.');
     }
 
     const token = this.generateToken({ userId: user.id, email: user.email });

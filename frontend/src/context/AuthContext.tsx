@@ -100,25 +100,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     loadCurrentUser();
   }, [loadCurrentUser]);
 
+  // Note: login/signup deliberately do NOT toggle the global isLoading flag.
+  // AppRoutes replaces the whole tree with a spinner while isLoading is true, which
+  // unmounts the Login/Signup forms and discards their error message and field values.
+  // The pages track their own isSubmitting state instead.
   const login = async (params: { email: string; password: string }): Promise<ConnectedAccount[]> => {
-    setIsLoading(true);
-    try {
-      const result = await api.login(params);
-      setUser(result.user);
-      setToken(result.token);
-      setOnboardingState((prev) => ({
-        ...prev,
-        fullName: result.user.name || prev.fullName,
-        monthlyIncome: result.user.monthly_income ? String(result.user.monthly_income) : '',
-        savingsTarget: result.user.savings_target ? String(result.user.savings_target) : '',
-      }));
-      const accountsRes = await api.getAccounts();
-      const userAccounts = accountsRes.accounts || [];
-      setAccounts(userAccounts);
-      return userAccounts;
-    } finally {
-      setIsLoading(false);
-    }
+    // api.login stores the token, so accounts can be fetched before any auth state is
+    // committed; all state is then set together so route guards see a complete session.
+    const result = await api.login(params);
+    const accountsRes = await api.getAccounts();
+    const userAccounts = accountsRes.accounts || [];
+    setUser(result.user);
+    setToken(result.token);
+    setOnboardingState((prev) => ({
+      ...prev,
+      fullName: result.user.name || prev.fullName,
+      monthlyIncome: result.user.monthly_income ? String(result.user.monthly_income) : '',
+      savingsTarget: result.user.savings_target ? String(result.user.savings_target) : '',
+    }));
+    setAccounts(userAccounts);
+    return userAccounts;
   };
 
   const signup = async (params: {
@@ -128,19 +129,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     monthly_income?: number;
     savings_target?: number;
   }): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const result = await api.signup(params);
-      setUser(result.user);
-      setToken(result.token);
-      setOnboardingState((prev) => ({
-        ...prev,
-        fullName: result.user.name,
-      }));
-      await refreshAccounts();
-    } finally {
-      setIsLoading(false);
-    }
+    const result = await api.signup(params);
+    await refreshAccounts();
+    setUser(result.user);
+    setToken(result.token);
+    setOnboardingState((prev) => ({
+      ...prev,
+      fullName: result.user.name,
+    }));
   };
 
   const logout = async (): Promise<void> => {

@@ -1,6 +1,18 @@
 import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
-import { AuthService } from '../services/auth.service.js';
+import { AuthService, AuthValidationError } from '../services/auth.service.js';
+
+const SERVICE_UNAVAILABLE = 'Service temporarily unavailable. Please try again shortly.';
+
+/** Sends user-input errors with their message, and hides internal failures behind a 503. */
+function sendAuthError(res: Response, error: unknown, clientStatus: number, context: string): void {
+  if (error instanceof AuthValidationError) {
+    res.status(clientStatus).json({ success: false, error: error.message });
+    return;
+  }
+  console.error(`[Auth] ${context} failed:`, error);
+  res.status(503).json({ success: false, error: SERVICE_UNAVAILABLE });
+}
 
 export class AuthController {
   public static async signup(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -19,10 +31,7 @@ export class AuthController {
         data: result
       });
     } catch (error) {
-      res.status(400).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Signup failed.'
-      });
+      sendAuthError(res, error, 400, 'Signup');
     }
   }
 
@@ -36,10 +45,7 @@ export class AuthController {
         data: result
       });
     } catch (error) {
-      res.status(401).json({
-        success: false,
-        error: error instanceof Error ? error.message : 'Invalid credentials.'
-      });
+      sendAuthError(res, error, 401, 'Login');
     }
   }
 
