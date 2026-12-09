@@ -492,10 +492,18 @@ export const SettingsPage: React.FC = () => {
                       How your data is used
                     </h4>
                     <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                      Your transaction data is securely analyzed locally to generate spending insights,
-                      categorize expenses, and detect recurring patterns. We do not sell your personal
-                      financial data to third parties.
+                      Your transaction data is analyzed on Spend Analysis's secure servers to generate
+                      spending insights, categorize expenses, and detect recurring patterns. We do not sell
+                      your personal financial data to third parties.
                     </p>
+                    <div className="flex gap-4 mt-3 font-body-sm text-body-sm">
+                      <button type="button" onClick={() => navigate('/privacy')} className="text-accent-insight-blue underline underline-offset-2 cursor-pointer">
+                        Privacy Policy
+                      </button>
+                      <button type="button" onClick={() => navigate('/terms')} className="text-accent-insight-blue underline underline-offset-2 cursor-pointer">
+                        Terms of Service
+                      </button>
+                    </div>
                   </div>
                 </div>
               </section>

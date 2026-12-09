@@ -435,10 +435,10 @@ export const LandingPage: React.FC = () => {
             <span className="font-label-bold text-label-bold">Spend Analysis</span>
           </div>
           <div className="flex flex-wrap justify-center gap-6 text-xs text-text-secondary">
-            <a href="#security" className="hover:text-text-primary transition-colors">
+            <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('/privacy'); }} className="hover:text-text-primary transition-colors">
               Privacy Policy
             </a>
-            <a href="#security" className="hover:text-text-primary transition-colors">
+            <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('/terms'); }} className="hover:text-text-primary transition-colors">
               Terms of Service
             </a>
             <a href="#security" className="hover:text-text-primary transition-colors">

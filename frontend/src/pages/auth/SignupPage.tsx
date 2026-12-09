@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { LegalSheet, type LegalDocument } from '../legal/LegalPage.js';
 
 export const SignupPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
@@ -12,6 +13,7 @@ export const SignupPage: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<LegalDocument | null>(null);
 
   const { signup } = useAuth();
   const navigate = useNavigate();
@@ -199,8 +201,14 @@ export const SignupPage: React.FC = () => {
             </div>
             <label htmlFor="terms" className="text-body-sm font-body-sm text-text-secondary leading-tight pt-[2px] cursor-pointer">
               I agree to the{' '}
-              <span className="text-text-primary font-medium">Terms of Service</span> and{' '}
-              <span className="text-text-primary font-medium">Privacy Policy</span>.
+              <button type="button" onClick={() => setLegalDoc('terms')} className="text-text-primary font-medium underline underline-offset-2 cursor-pointer">
+                Terms of Service
+              </button>{' '}
+              and{' '}
+              <button type="button" onClick={() => setLegalDoc('privacy')} className="text-text-primary font-medium underline underline-offset-2 cursor-pointer">
+                Privacy Policy
+              </button>
+              .
             </label>
           </div>
 
@@ -229,6 +237,7 @@ export const SignupPage: React.FC = () => {
           Your financial information is accessed through consent-based connections. We never ask for your bank password or UPI PIN.
         </p>
       </footer>
+      <LegalSheet doc={legalDoc} onClose={() => setLegalDoc(null)} />
     </div>
   );
 };

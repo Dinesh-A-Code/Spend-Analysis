@@ -14,6 +14,7 @@ import { BudgetPage } from '../pages/budget/BudgetPage.js';
 import { AIInsightsPage } from '../pages/insights/AIInsightsPage.js';
 import { SettingsPage } from '../pages/settings/SettingsPage.js';
 import { LandingPage } from '../pages/landing/LandingPage.js';
+import { LegalPage } from '../pages/legal/LegalPage.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export const AppRoutes: React.FC = () => {
@@ -64,6 +65,10 @@ export const AppRoutes: React.FC = () => {
           isAuthenticated ? <Navigate to="/dashboard" replace /> : <LandingPage />
         }
       />
+
+      {/* Legal pages: reachable signed in or out */}
+      <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+      <Route path="/terms" element={<LegalPage doc="terms" />} />
 
       {/* Auth Public Routes */}
       <Route

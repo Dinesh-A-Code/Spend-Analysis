@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { LegalSheet } from '../legal/LegalPage.js';
 
 export const ConsentPage: React.FC = () => {
   const { onboardingState, connectAccount } = useAuth();
   const [consentAgreed, setConsentAgreed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   const navigate = useNavigate();
   const institutionName = onboardingState.selectedInstitution || 'ICICI Bank';
@@ -183,6 +185,13 @@ export const ConsentPage: React.FC = () => {
               We never ask for your bank password or UPI PIN.
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowPrivacy(true)}
+            className="self-start font-body-sm text-body-sm text-accent-insight-blue underline underline-offset-2 cursor-pointer"
+          >
+            Read how we use your data (Privacy Policy)
+          </button>
         </section>
       </main>
 
@@ -235,6 +244,7 @@ export const ConsentPage: React.FC = () => {
           </button>
         </div>
       </div>
+      <LegalSheet doc={showPrivacy ? 'privacy' : null} onClose={() => setShowPrivacy(false)} />
     </div>
   );
 };
