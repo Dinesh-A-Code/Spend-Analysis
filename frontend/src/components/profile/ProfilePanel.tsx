@@ -264,9 +264,6 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
             <h3 id="connections-heading" className="text-body-sm font-semibold text-text-primary">
               Financial connections
             </h3>
-            {connectedAccounts.length > 0 && (
-              <span className="text-metadata text-text-secondary">{connectedAccounts.length}</span>
-            )}
           </div>
           {connectedAccounts.length > 0 && (
             <ul className="space-y-2">
