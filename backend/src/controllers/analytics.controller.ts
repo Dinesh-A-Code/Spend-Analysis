@@ -3,6 +3,7 @@ import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 import { type Period } from '../types/index.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 export class AnalyticsController {
   public static async getSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -25,7 +26,7 @@ export class AnalyticsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to generate analytics summary.'
+        error: clientErrorMessage(error, 'Failed to generate analytics summary.')
       });
     }
   }
@@ -50,7 +51,7 @@ export class AnalyticsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to generate UPI spending analysis.'
+        error: clientErrorMessage(error, 'Failed to generate UPI spending analysis.')
       });
     }
   }
@@ -67,7 +68,7 @@ export class AnalyticsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve spending trends.'
+        error: clientErrorMessage(error, 'Failed to retrieve spending trends.')
       });
     }
   }

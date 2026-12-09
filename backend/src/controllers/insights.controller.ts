@@ -2,6 +2,7 @@ import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate } from '../utils/validation.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 export class InsightsController {
   public static async getInsights(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -16,7 +17,7 @@ export class InsightsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve AI insights.'
+        error: clientErrorMessage(error, 'Failed to retrieve AI insights.')
       });
     }
   }
@@ -50,7 +51,7 @@ export class InsightsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to dismiss insight.'
+        error: clientErrorMessage(error, 'Failed to dismiss insight.')
       });
     }
   }
@@ -76,7 +77,7 @@ export class InsightsController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to recalculate AI insights.'
+        error: clientErrorMessage(error, 'Failed to recalculate AI insights.')
       });
     }
   }

@@ -3,6 +3,7 @@ import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate } from '../utils/validation.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 export class BudgetController {
   public static async getBudgets(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -22,7 +23,7 @@ export class BudgetController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve budgets.'
+        error: clientErrorMessage(error, 'Failed to retrieve budgets.')
       });
     }
   }
@@ -61,7 +62,7 @@ export class BudgetController {
     } catch (error) {
       res.status(400).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to set category spending plan.'
+        error: clientErrorMessage(error, 'Failed to set category spending plan.')
       });
     }
   }

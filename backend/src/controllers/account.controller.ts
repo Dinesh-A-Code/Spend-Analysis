@@ -3,6 +3,7 @@ import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AccountService } from '../services/account.service.js';
 import { AAProviderRegistry } from '../services/aa/registry.js';
 import { type AAProviderType } from '../services/aa/types.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 export class AccountController {
   public static async getAccounts(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -17,7 +18,7 @@ export class AccountController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve connected accounts.'
+        error: clientErrorMessage(error, 'Failed to retrieve connected accounts.')
       });
     }
   }
@@ -32,7 +33,7 @@ export class AccountController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve supported AA providers.'
+        error: clientErrorMessage(error, 'Failed to retrieve supported AA providers.')
       });
     }
   }
@@ -66,7 +67,7 @@ export class AccountController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to connect financial institution.'
+        error: clientErrorMessage(error, 'Failed to connect financial institution.')
       });
     }
   }
@@ -96,7 +97,7 @@ export class AccountController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to connect financial institution.'
+        error: clientErrorMessage(error, 'Failed to connect financial institution.')
       });
     }
   }
@@ -126,7 +127,7 @@ export class AccountController {
     } catch (error) {
       res.status(400).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to synchronize account.'
+        error: clientErrorMessage(error, 'Failed to synchronize account.')
       });
     }
   }
@@ -156,7 +157,7 @@ export class AccountController {
     } catch (error) {
       res.status(404).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to revoke consent.'
+        error: clientErrorMessage(error, 'Failed to revoke consent.')
       });
     }
   }
@@ -176,7 +177,7 @@ export class AccountController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to delete financial data.'
+        error: clientErrorMessage(error, 'Failed to delete financial data.')
       });
     }
   }

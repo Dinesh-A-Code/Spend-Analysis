@@ -3,6 +3,7 @@ import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { TransactionService, type TransactionFilters } from '../services/transaction.service.js';
 import { type PaymentSource, type Category, type TransactionType, type Period } from '../types/index.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 export class TransactionController {
   public static async getTransactions(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -40,7 +41,7 @@ export class TransactionController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve transactions.'
+        error: clientErrorMessage(error, 'Failed to retrieve transactions.')
       });
     }
   }
@@ -74,7 +75,7 @@ export class TransactionController {
     } catch (error) {
       res.status(500).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve transaction details.'
+        error: clientErrorMessage(error, 'Failed to retrieve transaction details.')
       });
     }
   }
