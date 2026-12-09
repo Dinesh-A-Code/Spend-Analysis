@@ -8,6 +8,7 @@ import { errorHandler } from './middleware/error.middleware.js';
 dotenv.config();
 
 const app = express();
+app.disable('x-powered-by');
 // 5001 rather than 5000: macOS AirPlay Receiver listens on :5000 and answers 403.
 const PORT = Number(process.env.PORT) || 5001;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
