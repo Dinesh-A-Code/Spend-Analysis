@@ -1,6 +1,7 @@
 import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AuthService, AuthValidationError } from '../services/auth.service.js';
+import { clientErrorMessage } from '../utils/errors.js';
 
 const SERVICE_UNAVAILABLE = 'Service temporarily unavailable. Please try again shortly.';
 
@@ -49,11 +50,22 @@ export class AuthController {
     }
   }
 
-  public static logout(req: AuthenticatedRequest, res: Response): void {
-    res.status(200).json({
-      success: true,
-      data: { message: 'Logged out successfully.' }
-    });
+  public static async logout(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { jti, exp } = req.user!;
+      if (jti && exp) {
+        await AuthService.revokeToken(jti, exp);
+      }
+      res.status(200).json({
+        success: true,
+        data: { message: 'Logged out successfully.' }
+      });
+    } catch (error) {
+      res.status(503).json({
+        success: false,
+        error: clientErrorMessage(error, 'Logout could not be completed. Please try again.')
+      });
+    }
   }
 
   public static async getMe(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -68,7 +80,7 @@ export class AuthController {
     } catch (error) {
       res.status(404).json({
         success: false,
-        error: error instanceof Error ? error.message : 'User profile not found.'
+        error: clientErrorMessage(error, 'User profile not found.')
       });
     }
   }
@@ -86,7 +98,7 @@ export class AuthController {
     } catch (error) {
       res.status(400).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Profile update failed.'
+        error: clientErrorMessage(error, 'Profile update failed.')
       });
     }
   }

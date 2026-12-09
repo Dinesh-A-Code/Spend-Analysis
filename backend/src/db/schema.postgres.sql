@@ -96,6 +96,12 @@ CREATE TABLE IF NOT EXISTS ai_insights (
 
 CREATE INDEX IF NOT EXISTS idx_ai_insights_user ON ai_insights (user_id);
 
+-- 6. Revoked tokens (logged-out sessions; rows can be removed after expires_at)
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    jti TEXT PRIMARY KEY,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
 -- Row-Level Security: block Supabase's public REST/anon access to financial
 -- data. The backend connects as the table owner through DATABASE_URL, which is
 -- not subject to these (policy-less) RLS rules.
@@ -104,3 +110,4 @@ ALTER TABLE connected_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE budgets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_insights ENABLE ROW LEVEL SECURITY;
+ALTER TABLE revoked_tokens ENABLE ROW LEVEL SECURITY;

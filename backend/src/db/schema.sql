@@ -80,3 +80,9 @@ CREATE TABLE IF NOT EXISTS ai_insights (
     generated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- 6. Revoked tokens (logged-out sessions; rows can be removed after expires_at)
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    jti TEXT PRIMARY KEY,
+    expires_at TEXT NOT NULL
+);

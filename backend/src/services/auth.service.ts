@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import { db } from '../db/database.js';
 
 /**
@@ -36,7 +37,21 @@ const JWT_EXPIRES_IN = '7d';
 
 export class AuthService {
   public static generateToken(payload: AuthTokenPayload): string {
-    return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN });
+    return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN, jwtid: randomUUID() });
+  }
+
+  /** Records a token as logged out until it would have expired anyway. */
+  public static async revokeToken(jti: string, expSeconds: number): Promise<void> {
+    await db.query('DELETE FROM revoked_tokens WHERE expires_at < $1', [new Date().toISOString()]);
+    await db.query(
+      'INSERT INTO revoked_tokens (jti, expires_at) VALUES ($1, $2) ON CONFLICT (jti) DO NOTHING',
+      [jti, new Date(expSeconds * 1000).toISOString()]
+    );
+  }
+
+  public static async isTokenRevoked(jti: string): Promise<boolean> {
+    const row = await db.queryOne('SELECT jti FROM revoked_tokens WHERE jti = $1', [jti]);
+    return row !== undefined;
   }
 
   public static async signup(data: {

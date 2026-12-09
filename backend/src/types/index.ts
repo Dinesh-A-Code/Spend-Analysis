@@ -90,6 +90,10 @@ export interface AIInsight {
 export interface AuthTokenPayload {
   userId: number;
   email: string;
+  /** Unique token ID, used to revoke this token at logout (absent on tokens issued before revocation existed). */
+  jti?: string;
+  /** Expiry, seconds since the epoch (set by jsonwebtoken). */
+  exp?: number;
 }
 
 export interface ApiResponse<T = unknown> {
