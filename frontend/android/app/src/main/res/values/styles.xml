@@ -13,6 +13,13 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The app is always dark: paint the system bar areas with its background
+             (Android 15+ shows windowBackground there; older versions use the bar colours)
+             and keep the bar icons light, whatever the phone's light/dark setting. -->
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:statusBarColor">@color/app_background</item>
+        <item name="android:navigationBarColor">@color/app_background</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
 
