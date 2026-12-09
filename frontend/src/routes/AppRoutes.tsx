@@ -17,7 +17,7 @@ import { LandingPage } from '../pages/landing/LandingPage.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export const AppRoutes: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
 
   if (isLoading) {
     return (
@@ -27,6 +27,29 @@ export const AppRoutes: React.FC = () => {
             progress_activity
           </span>
           <p className="text-body-sm text-text-secondary">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (connectionError) {
+    return (
+      <div className="min-h-screen bg-background text-text-primary flex items-center justify-center px-6">
+        <div role="alert" className="flex flex-col items-center gap-3 text-center max-w-xs">
+          <span className="material-symbols-outlined text-4xl text-text-secondary" aria-hidden="true">
+            cloud_off
+          </span>
+          <h1 className="font-headline-md text-headline-md font-semibold">Can't reach Spend Analysis</h1>
+          <p className="text-body-sm text-text-secondary">
+            Check your internet connection. You're still signed in.
+          </p>
+          <button
+            type="button"
+            onClick={() => void retryConnection()}
+            className="mt-2 w-full bg-primary-fixed text-on-primary-fixed font-body-lg text-body-lg font-semibold py-3.5 rounded-2xl hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            Try again
+          </button>
         </div>
       </div>
     );

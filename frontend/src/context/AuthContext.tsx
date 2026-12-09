@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode, type Dispatch, type SetStateAction } from 'react';
-import { api } from '../services/api.js';
+import { api, ApiError } from '../services/api.js';
 import type { User, ConnectedAccount } from '../types/index.js';
 
 interface OnboardingTempState {
@@ -17,6 +17,9 @@ interface AuthContextType {
   hasConnectedAccount: boolean;
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** True when the saved session could not be checked because the server was unreachable. */
+  connectionError: boolean;
+  retryConnection: () => Promise<void>;
   onboardingState: OnboardingTempState;
   setOnboardingState: Dispatch<SetStateAction<OnboardingTempState>>;
   login: (params: { email: string; password: string }) => Promise<ConnectedAccount[]>;
@@ -52,6 +55,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [token, setToken] = useState<string | null>(() => api.getToken());
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [connectionError, setConnectionError] = useState<boolean>(false);
   const [onboardingState, setOnboardingState] = useState<OnboardingTempState>(defaultOnboardingState);
 
   const refreshAccounts = useCallback(async () => {
@@ -86,11 +90,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         savingsTarget: profile.savings_target ? String(profile.savings_target) : prev.savingsTarget,
       }));
       await refreshAccounts();
-    } catch {
-      api.setToken(null);
-      setToken(null);
-      setUser(null);
-      setAccounts([]);
+      setConnectionError(false);
+    } catch (err) {
+      // Only a rejected token ends the session. A network or server failure keeps
+      // the saved login so a weak connection doesn't sign the user out.
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        api.setToken(null);
+        setToken(null);
+        setUser(null);
+        setAccounts([]);
+        setConnectionError(false);
+      } else {
+        setConnectionError(true);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -98,6 +110,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     loadCurrentUser();
+  }, [loadCurrentUser]);
+
+  const retryConnection = useCallback(async () => {
+    setIsLoading(true);
+    await loadCurrentUser();
   }, [loadCurrentUser]);
 
   // Note: login/signup deliberately do NOT toggle the global isLoading flag.
@@ -178,6 +195,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         hasConnectedAccount,
         isLoading,
         isAuthenticated: !!user && !!token,
+        connectionError,
+        retryConnection,
         onboardingState,
         setOnboardingState,
         login,

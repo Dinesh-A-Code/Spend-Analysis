@@ -17,6 +17,14 @@ import type {
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'spend_analysis_token';
 
+/** An API failure. `status` is the HTTP status, or 0 when the server could not be reached. */
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 class ApiService {
   private token: string | null = null;
 
@@ -56,17 +64,27 @@ class ApiService {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+      });
+    } catch {
+      throw new ApiError("Can't reach Spend Analysis. Check your internet connection and try again.", 0);
+    }
 
-    const data: ApiResponse<T> = await response.json();
+    let data: ApiResponse<T>;
+    try {
+      data = await response.json();
+    } catch {
+      throw new ApiError(`The server returned an unexpected response (status ${response.status}).`, response.status);
+    }
 
     if (!response.ok || !data.success) {
       const errorMessage =
         data.error || data.message || `Request failed with status ${response.status}`;
-      throw new Error(errorMessage);
+      throw new ApiError(errorMessage, response.status);
     }
 
     return (data.data !== undefined ? data.data : (data as unknown as T)) as T;
