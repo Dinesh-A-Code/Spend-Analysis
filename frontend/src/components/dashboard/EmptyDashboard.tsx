@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { ProfileButton } from '../profile/ProfilePanel.js';
 
 export const EmptyDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -23,13 +24,16 @@ export const EmptyDashboard: React.FC = () => {
     <div className="flex flex-col flex-1 w-full">
       {/* HEADER */}
       <header className="px-margin-mobile pt-8 pb-4 flex justify-between items-start sticky top-0 bg-background/90 backdrop-blur-sm z-40 border-b border-border-subtle">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold text-text-primary tracking-tight">
-            Hello, {firstName}
-          </h1>
-          <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
-            Let's get your spending organized.
-          </p>
+        <div className="flex items-start gap-3">
+          <ProfileButton />
+          <div>
+            <h1 className="font-headline-lg text-headline-lg font-bold text-text-primary tracking-tight">
+              Hello, {firstName}
+            </h1>
+            <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
+              Let's get your spending organized.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-border-subtle">
           <span className="w-2 h-2 rounded-full bg-outline-variant" />

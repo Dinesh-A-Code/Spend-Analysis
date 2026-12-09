@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 
 /*
@@ -64,6 +65,13 @@ export const ProfilePanelProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // Back button / Escape: leave the edit form first, then close the panel
   const goBack = useCallback(() => (view === 'edit' ? setView('main') : setIsOpen(false)), [view]);
   useCloseOnBack(isOpen, goBack);
+
+  // The confirmation after saving disappears on its own
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -171,9 +179,28 @@ const MenuRow: React.FC<{ icon: string; label: string; onClick: () => void }> = 
 );
 
 const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: () => void }> = ({ notice, onClose, onEdit }) => {
-  const { user, accounts, logout } = useAuth();
+  const { user, accounts, hasConnectedAccount, refreshAccounts, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+
+  // Same operation as "Revoke consent" in Settings: future access stops,
+  // stored data stays until the user deletes it.
+  const disconnect = async (accountId: number) => {
+    setBusyId(accountId);
+    setConnectionError(null);
+    try {
+      await api.revokeConsent(accountId);
+      await refreshAccounts();
+      setConfirmId(null);
+    } catch (err) {
+      setConnectionError(err instanceof Error ? err.message : 'Could not disconnect the account.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const go = (path: string) => {
     onClose();
@@ -200,10 +227,7 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
           <span className="w-14 h-14 rounded-full bg-text-primary text-white flex items-center justify-center text-xl font-semibold shrink-0" aria-hidden="true">
             {initialOf(user?.name)}
           </span>
-          <div className="min-w-0">
-            <p className="text-body-lg font-semibold text-text-primary truncate">{user?.name}</p>
-            <p className="text-body-sm text-text-secondary truncate">{user?.email}</p>
-          </div>
+          <p className="min-w-0 text-body-lg font-semibold text-text-primary truncate">{user?.name}</p>
         </div>
 
         {notice && (
@@ -215,15 +239,9 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
 
         {/* Profile details */}
         <section className="ui-card rounded-3xl p-4" aria-labelledby="profile-details-heading">
-          <div className="flex items-center justify-between mb-1">
-            <h3 id="profile-details-heading" className="text-body-sm font-semibold text-text-primary">
-              Profile details
-            </h3>
-            <button type="button" onClick={onEdit} className="chip py-1 px-3 text-[13px] cursor-pointer">
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
-              Edit
-            </button>
-          </div>
+          <h3 id="profile-details-heading" className="text-body-sm font-semibold text-text-primary mb-1">
+            Profile details
+          </h3>
           <dl className="divide-y divide-border-subtle">
             <DetailRow label="Name" value={user?.name ?? ''} placeholder="Not added" />
             <DetailRow label="Mobile" value={formatMobile(user?.phone)} placeholder="Not added" />
@@ -235,8 +253,6 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
 
         {/* Account */}
         <div className="ui-card rounded-3xl overflow-hidden">
-          <MenuRow icon="manage_accounts" label="Manage your account" onClick={() => go('/settings')} />
-          <div className="border-t border-border-subtle" />
           <MenuRow icon="edit" label="Edit profile" onClick={onEdit} />
         </div>
 
@@ -251,42 +267,87 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
           {accounts.length === 0 ? (
             <p className="text-body-sm text-text-secondary py-1">No accounts connected yet.</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-2">
               {accounts.map((acc) => {
-                const active = Boolean(acc.consent_granted);
+                const active = acc.consent_granted === 1;
+                const confirming = confirmId === acc.id;
                 return (
-                  <li key={acc.id}>
-                    <button
-                      type="button"
-                      onClick={() => go('/settings')}
-                      className="w-full flex items-center gap-3 py-2 text-left cursor-pointer"
-                    >
+                  <li key={acc.id} className="py-1">
+                    <div className="flex items-center gap-3">
                       <span className="w-9 h-9 rounded-full bg-pastel-blue flex items-center justify-center shrink-0" aria-hidden="true">
                         <span className="material-symbols-outlined text-[18px] text-[#1D4ED8]">account_balance</span>
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-body-sm font-medium text-text-primary truncate">{acc.institution_name}</span>
-                        <span className="block text-metadata text-text-secondary">
+                        <span className="block text-body-sm font-medium text-text-primary truncate" title={acc.institution_name}>{acc.institution_name}</span>
+                        <span className="block text-metadata text-text-secondary whitespace-nowrap">
                           {acc.account_type} · ••{acc.account_number_masked.slice(-4)}
                         </span>
                       </span>
-                      <span className={`badge ${active ? 'bg-pastel-green' : 'bg-surface-container-highest'}`}>
-                        {active ? 'Active' : 'Revoked'}
-                      </span>
-                    </button>
+                      {active ? (
+                        !confirming && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConnectionError(null);
+                              setConfirmId(acc.id);
+                            }}
+                            aria-label={`Disconnect ${acc.institution_name}`}
+                            className="shrink-0 rounded-full px-2.5 py-1 text-[12px] font-medium bg-pastel-red text-[#B42318] cursor-pointer active:scale-95"
+                          >
+                            Disconnect
+                          </button>
+                        )
+                      ) : (
+                        <span className="badge bg-surface-container-highest shrink-0">Disconnected</span>
+                      )}
+                    </div>
+
+                    {confirming && (
+                      <div role="alertdialog" aria-label={`Disconnect ${acc.institution_name}?`} className="mt-2 rounded-2xl bg-surface-container-high p-3 space-y-2">
+                        <p className="text-body-sm text-text-primary">
+                          Disconnect {acc.institution_name}? Spend Analysis will stop receiving its transactions. Data
+                          already saved stays until you delete it in Settings.
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmId(null)}
+                            disabled={busyId === acc.id}
+                            className="flex-1 py-2 rounded-full bg-surface-container text-body-sm font-medium text-text-primary cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void disconnect(acc.id)}
+                            disabled={busyId === acc.id}
+                            className="flex-1 py-2 rounded-full bg-status-error text-white text-body-sm font-medium cursor-pointer disabled:opacity-60"
+                          >
+                            {busyId === acc.id ? 'Disconnecting…' : 'Disconnect'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
-          <button
-            type="button"
-            onClick={() => go('/onboarding/connect-account')}
-            className="mt-2 flex items-center gap-1 text-body-sm font-medium text-accent-insight-blue cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-            Connect account
-          </button>
+          {connectionError && (
+            <p role="alert" className="mt-2 text-body-sm text-status-error">
+              {connectionError}
+            </p>
+          )}
+          {!hasConnectedAccount && (
+            <button
+              type="button"
+              onClick={() => go('/onboarding/connect-account')}
+              className="mt-2 flex items-center gap-1 text-body-sm font-medium text-accent-insight-blue cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              Connect account
+            </button>
+          )}
         </section>
       </div>
 
