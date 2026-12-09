@@ -35,9 +35,28 @@ const isPostgres = Boolean(databaseUrl && databaseUrl.trim().length > 0);
 let pool: pg.Pool | null = null;
 if (isPostgres) {
   const isSupabase = databaseUrl!.includes('supabase.com') || databaseUrl!.includes('pooler.supabase.com');
+
+  // DATABASE_CA_CERT: the database's CA certificate (PEM; Supabase: Settings →
+  // Database → SSL Configuration). With it, the server's certificate is verified.
+  // Without it, Supabase connections stay encrypted but unverified (the previous
+  // behaviour), so this can be deployed before the variable is set.
+  const caCert = process.env.DATABASE_CA_CERT?.trim().replace(/\\n/g, '\n');
+  let connectionString = databaseUrl!;
+  let ssl: pg.PoolConfig['ssl'];
+  if (caCert) {
+    ssl = { ca: caCert, rejectUnauthorized: true };
+    // sslmode in the URL would override the ssl option above.
+    const url = new URL(connectionString);
+    url.searchParams.delete('sslmode');
+    connectionString = url.toString();
+  } else if (isSupabase) {
+    ssl = { rejectUnauthorized: false };
+    console.warn('[Database] DATABASE_CA_CERT is not set: the Supabase certificate is not being verified.');
+  }
+
   pool = new Pool({
-    connectionString: databaseUrl,
-    ssl: isSupabase ? { rejectUnauthorized: false } : undefined,
+    connectionString,
+    ssl,
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
@@ -184,6 +203,10 @@ export async function initDatabase(): Promise<void> {
   } catch {
     // column already exists
   }
+
+  // Also created here because an older database can make the schema.sql batch
+  // above stop early, skipping tables defined after the failing statement.
+  db.exec('CREATE TABLE IF NOT EXISTS revoked_tokens (jti TEXT PRIMARY KEY, expires_at TEXT NOT NULL);');
 }
 
 export const db = {

@@ -33,13 +33,32 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Initialize DB schema on startup
+// Initialize DB schema on startup. A failure is remembered so the health check
+// reports it (Render then keeps the previous version live) and retries it.
+let schemaInitError: unknown = null;
 initDatabase().catch(err => {
+  schemaInitError = err;
   console.error('[Database Init Error]:', err);
 });
 
 // Health check endpoint
 app.get('/api/health', async (req: Request, res: Response): Promise<void> => {
+  if (schemaInitError) {
+    try {
+      await initDatabase();
+      schemaInitError = null;
+    } catch (err) {
+      schemaInitError = err;
+      console.error('[Health] Database schema setup is failing:', err);
+      res.status(503).json({
+        success: false,
+        status: 'unhealthy',
+        error: 'Database setup failed'
+      });
+      return;
+    }
+  }
+
   try {
     const userRow = await db.queryOne<{ count: number }>('SELECT COUNT(*) as count FROM users');
     const txRow = await db.queryOne<{ count: number }>('SELECT COUNT(*) as count FROM transactions');
