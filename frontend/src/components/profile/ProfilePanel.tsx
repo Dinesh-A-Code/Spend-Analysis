@@ -179,7 +179,9 @@ const MenuRow: React.FC<{ icon: string; label: string; onClick: () => void }> = 
 );
 
 const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: () => void }> = ({ notice, onClose, onEdit }) => {
-  const { user, accounts, hasConnectedAccount, refreshAccounts, logout } = useAuth();
+  const { user, accounts, refreshAccounts, logout } = useAuth();
+  // Only banks connected right now are listed; disconnected ones disappear
+  const connectedAccounts = accounts.filter((acc) => acc.consent_granted === 1);
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
@@ -262,14 +264,13 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
             <h3 id="connections-heading" className="text-body-sm font-semibold text-text-primary">
               Financial connections
             </h3>
-            <span className="text-metadata text-text-secondary">{accounts.length}</span>
+            {connectedAccounts.length > 0 && (
+              <span className="text-metadata text-text-secondary">{connectedAccounts.length}</span>
+            )}
           </div>
-          {accounts.length === 0 ? (
-            <p className="text-body-sm text-text-secondary py-1">No accounts connected yet.</p>
-          ) : (
+          {connectedAccounts.length > 0 && (
             <ul className="space-y-2">
-              {accounts.map((acc) => {
-                const active = acc.consent_granted === 1;
+              {connectedAccounts.map((acc) => {
                 const confirming = confirmId === acc.id;
                 return (
                   <li key={acc.id} className="py-1">
@@ -283,8 +284,7 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
                           {acc.account_type} · ••{acc.account_number_masked.slice(-4)}
                         </span>
                       </span>
-                      {active ? (
-                        !confirming && (
+                      {!confirming && (
                           <button
                             type="button"
                             onClick={() => {
@@ -296,9 +296,6 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
                           >
                             Disconnect
                           </button>
-                        )
-                      ) : (
-                        <span className="badge bg-surface-container-highest shrink-0">Disconnected</span>
                       )}
                     </div>
 
@@ -338,14 +335,14 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
               {connectionError}
             </p>
           )}
-          {!hasConnectedAccount && (
+          {connectedAccounts.length === 0 && (
             <button
               type="button"
               onClick={() => go('/onboarding/connect-account')}
-              className="mt-2 flex items-center gap-1 text-body-sm font-medium text-accent-insight-blue cursor-pointer"
+              className="w-full flex items-center justify-center gap-1.5 py-3 rounded-full bg-pastel-blue text-[#1D4ED8] text-body-sm font-semibold cursor-pointer active:scale-[0.98] transition-transform"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-              Connect account
+              Connect a bank account
             </button>
           )}
         </section>
