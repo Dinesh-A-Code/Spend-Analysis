@@ -1,6 +1,7 @@
 import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
+import { isValidDate } from '../utils/validation.js';
 
 export class InsightsController {
   public static async getInsights(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -58,6 +59,10 @@ export class InsightsController {
     try {
       const userId = req.user!.userId;
       const anchorDate = (req.body.date as string) || '2026-08-31';
+      if (!isValidDate(anchorDate)) {
+        res.status(400).json({ success: false, error: 'Invalid date. Use YYYY-MM-DD.' });
+        return;
+      }
 
       const freshInsights = await InsightsEngineService.recalculateInsights(userId, anchorDate);
 

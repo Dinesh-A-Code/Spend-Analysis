@@ -2,12 +2,21 @@ import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { TransactionService, type TransactionFilters } from '../services/transaction.service.js';
 import { type PaymentSource, type Category, type TransactionType, type Period } from '../types/index.js';
+import { isValidDate, isValidPeriod } from '../utils/validation.js';
 
 export class TransactionController {
   public static async getTransactions(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userId = req.user!.userId;
       const { period, date, startDate, endDate, payment_source, category, type, search, limit, offset } = req.query;
+
+      if (
+        (period !== undefined && !isValidPeriod(period, true)) ||
+        [date, startDate, endDate].some((d) => d !== undefined && !isValidDate(d))
+      ) {
+        res.status(400).json({ success: false, error: 'Invalid period or date. Use daily, weekly, monthly or all, and YYYY-MM-DD.' });
+        return;
+      }
 
       const filters: TransactionFilters = {
         period: period as Period | 'all',

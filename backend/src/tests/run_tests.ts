@@ -7,6 +7,7 @@ import { CategorizationService } from '../services/categorization.service.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
+import { isValidDate, isValidPeriod } from '../utils/validation.js';
 
 let passed = 0;
 let failed = 0;
@@ -344,6 +345,18 @@ async function runTestSuite(): Promise<void> {
   } catch (err) {
     assert(false, 'InsightsEngineService tests failed', (err as Error).message);
   }
+
+  // -------------------------------------------------------------
+  // 8. REQUEST INPUT VALIDATION
+  // -------------------------------------------------------------
+  console.log('\n--- 8. Request Input Validation ---');
+  assert(isValidDate('2026-08-31'), 'isValidDate accepts YYYY-MM-DD');
+  assert(!isValidDate('not-a-date'), 'isValidDate rejects text');
+  assert(!isValidDate('2026-02-30'), 'isValidDate rejects impossible calendar dates');
+  assert(!isValidDate('2026-8-31'), 'isValidDate rejects non-padded dates');
+  assert(isValidPeriod('daily') && isValidPeriod('weekly') && isValidPeriod('monthly'), 'isValidPeriod accepts daily/weekly/monthly');
+  assert(!isValidPeriod('bogus') && !isValidPeriod('all'), 'isValidPeriod rejects unknown periods and "all" by default');
+  assert(isValidPeriod('all', true), 'isValidPeriod accepts "all" when allowed');
 
   console.log('\n========================================');
   console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);

@@ -2,6 +2,7 @@ import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AnalyticsService } from '../services/analytics.service.js';
 import { type Period } from '../types/index.js';
+import { isValidDate, isValidPeriod } from '../utils/validation.js';
 
 export class AnalyticsController {
   public static async getSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -9,6 +10,11 @@ export class AnalyticsController {
       const userId = req.user!.userId;
       const period = (req.query.period as Period) || 'monthly';
       const anchorDate = (req.query.date as string) || '2026-08-31';
+
+      if (!isValidPeriod(period) || !isValidDate(anchorDate)) {
+        res.status(400).json({ success: false, error: 'Invalid period or date. Use daily, weekly or monthly, and YYYY-MM-DD.' });
+        return;
+      }
 
       const summary = await AnalyticsService.getSummary(userId, period, anchorDate);
 
@@ -29,6 +35,11 @@ export class AnalyticsController {
       const userId = req.user!.userId;
       const period = (req.query.period as Period) || 'daily';
       const anchorDate = (req.query.date as string) || '2026-08-31';
+
+      if (!isValidPeriod(period) || !isValidDate(anchorDate)) {
+        res.status(400).json({ success: false, error: 'Invalid period or date. Use daily, weekly or monthly, and YYYY-MM-DD.' });
+        return;
+      }
 
       const analysis = await AnalyticsService.getUPIAnalysis(userId, period, anchorDate);
 

@@ -2,12 +2,17 @@ import { type Response } from 'express';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
+import { isValidDate } from '../utils/validation.js';
 
 export class BudgetController {
   public static async getBudgets(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userId = req.user!.userId;
       const anchorDate = (req.query.date as string) || '2026-08-31';
+      if (!isValidDate(anchorDate)) {
+        res.status(400).json({ success: false, error: 'Invalid date. Use YYYY-MM-DD.' });
+        return;
+      }
       const overview = await BudgetService.getBudgets(userId, anchorDate);
 
       res.status(200).json({
