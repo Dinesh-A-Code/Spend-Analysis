@@ -39,7 +39,7 @@ export const ConnectAccountPage: React.FC = () => {
   return (
     <div className="bg-background text-on-surface min-h-screen flex flex-col font-body-sm antialiased selection:bg-accent-insight-blue selection:text-white pb-[160px] md:pb-[140px]">
       {/* TopAppBar */}
-      <header className="bg-background flex justify-between items-center w-full px-margin-mobile h-16 sticky top-0 z-10">
+      <header className="bg-background flex justify-between items-center w-full px-margin-mobile h-16 sticky top-0 z-30">
         <div className="flex items-center gap-3 w-full justify-center relative">
           <span
             className="material-symbols-outlined text-primary font-variation-settings-'FILL' 1 absolute left-0 cursor-pointer icon-filled text-2xl"

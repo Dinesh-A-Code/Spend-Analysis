@@ -7,6 +7,7 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { login } = useAuth();
@@ -76,6 +77,15 @@ export const LoginPage: React.FC = () => {
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
+            {infoMessage && !errorMessage && (
+              <div
+                role="status"
+                className="p-3.5 rounded-lg bg-surface-container border border-border-subtle text-text-secondary text-body-sm flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-lg shrink-0">info</span>
+                <span>{infoMessage}</span>
+              </div>
+            )}
             {errorMessage && (
               <div className="p-3.5 rounded-lg bg-status-error/10 border border-status-error/20 text-status-error text-body-sm flex items-center gap-2">
                 <span className="material-symbols-outlined text-lg shrink-0">error</span>
@@ -142,7 +152,12 @@ export const LoginPage: React.FC = () => {
               <div className="flex justify-end mt-2">
                 <button
                   type="button"
-                  onClick={() => alert('Password reset is simulated in MVP. Use your registered password or create a new account.')}
+                  onClick={() => {
+                    setErrorMessage(null);
+                    setInfoMessage(
+                      "Password reset isn't available in this demo yet. Use your registered password or create a new account."
+                    );
+                  }}
                   className="font-metadata text-metadata text-accent-insight-blue hover:text-accent-insight-blue/80 transition-colors"
                 >
                   Forgot password?

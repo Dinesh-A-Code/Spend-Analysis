@@ -105,6 +105,12 @@ export const DashboardPage: React.FC = () => {
         };
       });
 
+  // The dashboard has room for three plans: show the ones closest to (or past)
+  // their limit, so over-budget categories are never hidden by alphabetical order.
+  const usageRatio = (p: BudgetPlanComparison) =>
+    p.limit_amount > 0 ? p.actual_month_to_date / p.limit_amount : 0;
+  const topPlans = [...planComparisonList].sort((a, b) => usageRatio(b) - usageRatio(a)).slice(0, 3);
+
   // Dynamic Category Calculation & Percentage Formatting
   const categoriesEntries = Object.entries(categoryBreakdown).filter(([, amount]) => amount > 0);
   const totalCatSpend = categoriesEntries.reduce((sum, [, amount]) => sum + amount, 0);
@@ -371,7 +377,7 @@ export const DashboardPage: React.FC = () => {
             {planComparisonList.length === 0 ? (
               <p className="text-body-sm text-text-secondary">No spending plans configured.</p>
             ) : (
-              planComparisonList.slice(0, 3).map((plan) => {
+              topPlans.map((plan) => {
                 const isOver = plan.status === 'over_budget';
                 const pct =
                   plan.limit_amount > 0

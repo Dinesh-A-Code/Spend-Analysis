@@ -53,6 +53,7 @@ export default {
         'primary-fixed': '#e3e1ea',
         'primary-fixed-dim': '#c7c6ce',
         'on-primary-fixed': '#1a1b21',
+        'surface-tint': '#c7c6ce',
         'secondary': '#c6c6ce'
       },
       fontFamily: {

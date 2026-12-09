@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 
@@ -7,6 +7,17 @@ export const EmptyDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'there';
+
+  // "Maybe later" collapses the connect prompt into a compact row for this
+  // session, leaving the previews visible and Connect one tap away.
+  const DEFER_KEY = 'spend_analysis_connect_deferred';
+  const [deferred, setDeferred] = useState<boolean>(
+    () => sessionStorage.getItem(DEFER_KEY) === '1'
+  );
+  const deferConnect = () => {
+    sessionStorage.setItem(DEFER_KEY, '1');
+    setDeferred(true);
+  };
 
   return (
     <div className="flex flex-col flex-1 w-full">
@@ -31,37 +42,60 @@ export const EmptyDashboard: React.FC = () => {
       {/* MAIN CONTENT */}
       <main className="flex-1 px-margin-mobile flex flex-col gap-6 mt-4">
         {/* EMPTY STATE SECTION */}
-        <section className="flex flex-col items-center justify-center py-9 bg-[#202126] rounded-3xl border border-border-subtle text-center px-6 shadow-sm">
-          <div className="w-20 h-20 rounded-full bg-[#292A30] border border-border-subtle flex items-center justify-center mb-5 shadow-inner">
-            <span
-              className="material-symbols-outlined text-4xl text-text-secondary icon-filled"
-              aria-hidden="true"
+        {deferred ? (
+          <section className="flex items-center justify-between gap-4 p-4 bg-[#202126] rounded-2xl border border-border-subtle shadow-sm">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="material-symbols-outlined text-2xl text-text-secondary icon-filled shrink-0"
+                aria-hidden="true"
+              >
+                account_balance
+              </span>
+              <p className="font-body-sm text-body-sm text-text-secondary">
+                Connect an account to see your spending.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/onboarding/connect-account')}
+              className="shrink-0 bg-primary-fixed text-on-primary-fixed font-body-sm text-body-sm font-semibold px-4 py-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer"
             >
-              account_balance
-            </span>
-          </div>
-          <h2 className="font-headline-md text-headline-md font-semibold text-text-primary mb-2">
-            Connect your financial account
-          </h2>
-          <p className="font-body-sm text-body-sm text-text-secondary mb-7 max-w-xs mx-auto leading-relaxed">
-            Connect an account through a consent-based connection to start analyzing your spending,
-            budgets, and trends.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/onboarding/connect-account')}
-            className="w-full max-w-xs bg-primary-fixed text-on-primary-fixed font-body-lg text-body-lg font-semibold py-3.5 rounded-2xl hover:opacity-90 transition-opacity active:scale-[0.98] shadow-md cursor-pointer"
-          >
-            Connect Account
-          </button>
-          <button
-            type="button"
-            onClick={() => {}}
-            className="mt-3.5 font-body-sm text-body-sm text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
-          >
-            Maybe later
-          </button>
-        </section>
+              Connect
+            </button>
+          </section>
+        ) : (
+          <section className="flex flex-col items-center justify-center py-9 bg-[#202126] rounded-3xl border border-border-subtle text-center px-6 shadow-sm">
+            <div className="w-20 h-20 rounded-full bg-[#292A30] border border-border-subtle flex items-center justify-center mb-5 shadow-inner">
+              <span
+                className="material-symbols-outlined text-4xl text-text-secondary icon-filled"
+                aria-hidden="true"
+              >
+                account_balance
+              </span>
+            </div>
+            <h2 className="font-headline-md text-headline-md font-semibold text-text-primary mb-2">
+              Connect your financial account
+            </h2>
+            <p className="font-body-sm text-body-sm text-text-secondary mb-7 max-w-xs mx-auto leading-relaxed">
+              Connect an account through a consent-based connection to start analyzing your spending,
+              budgets, and trends.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/onboarding/connect-account')}
+              className="w-full max-w-xs bg-primary-fixed text-on-primary-fixed font-body-lg text-body-lg font-semibold py-3.5 rounded-2xl hover:opacity-90 transition-opacity active:scale-[0.98] shadow-md cursor-pointer"
+            >
+              Connect Account
+            </button>
+            <button
+              type="button"
+              onClick={deferConnect}
+              className="mt-3.5 font-body-sm text-body-sm text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+            >
+              Maybe later
+            </button>
+          </section>
+        )}
 
         {/* PREVIEW SECTION */}
         <section className="flex flex-col gap-3">
