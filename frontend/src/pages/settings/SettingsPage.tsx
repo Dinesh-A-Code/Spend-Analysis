@@ -243,7 +243,7 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {/* Profile Card */}
-                <div className="bg-surface-container-low border border-border-subtle rounded-2xl p-5 flex items-center justify-between shadow-sm">
+                <div className="ui-card p-5 flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-full bg-surface-container-highest border border-border-subtle flex items-center justify-center font-bold text-xl text-text-primary">
                       {initial}
@@ -282,13 +282,13 @@ export const SettingsPage: React.FC = () => {
                 </div>
 
                 {isLoading ? (
-                  <div className="p-6 bg-surface-container-low rounded-2xl border border-border-subtle text-center text-text-secondary">
+                  <div className="ui-card p-6 text-center text-text-secondary">
                     <span className="material-symbols-outlined text-2xl animate-spin text-accent-insight-blue">
                       progress_activity
                     </span>
                   </div>
                 ) : accounts.length === 0 ? (
-                  <div className="bg-surface-container-low border border-border-subtle rounded-2xl p-6 text-center space-y-3">
+                  <div className="ui-card p-6 text-center space-y-3">
                     <span className="material-symbols-outlined text-3xl text-text-secondary opacity-50">
                       account_balance
                     </span>
@@ -311,7 +311,7 @@ export const SettingsPage: React.FC = () => {
                     return (
                       <div
                         key={acc.id}
-                        className="bg-surface-container-low border border-border-subtle rounded-2xl p-5 relative overflow-hidden group shadow-sm"
+                        className="ui-card p-5 relative overflow-hidden group"
                       >
                         {/* Subtle left accent line */}
                         <div
@@ -421,7 +421,7 @@ export const SettingsPage: React.FC = () => {
                 <h3 className="font-label-bold text-label-bold text-on-surface-variant uppercase tracking-wider pl-1">
                   Data & Privacy
                 </h3>
-                <div className="bg-surface-container-low border border-border-subtle rounded-2xl overflow-hidden shadow-sm">
+                <div className="ui-card overflow-hidden">
                   {/* Row 1: Financial Data */}
                   <div className="flex items-center justify-between p-4 border-b border-border-subtle hover:bg-surface-container transition-colors">
                     <div className="flex items-center gap-3">
@@ -515,7 +515,7 @@ export const SettingsPage: React.FC = () => {
                 <h3 className="font-label-bold text-label-bold text-on-surface-variant uppercase tracking-wider pl-1">
                   Security
                 </h3>
-                <div className="bg-surface-container-low border border-border-subtle rounded-2xl overflow-hidden shadow-sm">
+                <div className="ui-card overflow-hidden">
                   {/* Password row */}
                   <div className="flex items-center justify-between p-4 border-b border-border-subtle hover:bg-surface-container transition-colors">
                     <div className="flex items-center gap-3">
@@ -596,7 +596,7 @@ export const SettingsPage: React.FC = () => {
       {/* Revoke Consent Confirmation Modal */}
       {accountToRevoke && (
         <div
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
+          className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
           onClick={() => setAccountToRevoke(null)}
         >
           <div
@@ -642,7 +642,7 @@ export const SettingsPage: React.FC = () => {
       {/* Delete Financial Data Confirmation Modal */}
       {showDeleteModal && (
         <div
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
+          className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
           onClick={() => setShowDeleteModal(false)}
         >
           <div

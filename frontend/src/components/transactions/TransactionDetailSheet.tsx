@@ -57,7 +57,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
+      className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
       onClick={onClose}
     >
       <div
@@ -113,7 +113,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
         </div>
 
         {/* Details Card */}
-        <div className="bg-surface-container rounded-2xl p-5 border border-border-subtle space-y-4 mb-6">
+        <div className="ui-card p-5 space-y-4 mb-6">
           {/* Row 1: Date & Time */}
           <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
             <div className="flex items-center gap-3">

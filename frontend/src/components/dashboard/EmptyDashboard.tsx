@@ -43,7 +43,7 @@ export const EmptyDashboard: React.FC = () => {
       <main className="flex-1 px-margin-mobile flex flex-col gap-6 mt-4">
         {/* EMPTY STATE SECTION */}
         {deferred ? (
-          <section className="flex items-center justify-between gap-4 p-4 bg-surface-container rounded-2xl border border-border-subtle shadow-sm">
+          <section className="ui-card flex items-center justify-between gap-4 p-4">
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="material-symbols-outlined text-2xl text-text-secondary icon-filled shrink-0"
@@ -58,13 +58,13 @@ export const EmptyDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/onboarding/connect-account')}
-              className="shrink-0 bg-primary-fixed text-on-primary-fixed font-body-sm text-body-sm font-semibold px-4 py-2 rounded-xl hover:opacity-90 transition-opacity cursor-pointer"
+              className="shrink-0 btn-primary text-body-sm px-4 py-2 hover:opacity-90 transition-opacity cursor-pointer"
             >
               Connect
             </button>
           </section>
         ) : (
-          <section className="flex flex-col items-center justify-center py-9 bg-surface-container rounded-3xl border border-border-subtle text-center px-6 shadow-sm">
+          <section className="ui-card flex flex-col items-center justify-center py-9 text-center px-6">
             <div className="w-20 h-20 rounded-full bg-surface-container-high border border-border-subtle flex items-center justify-center mb-5 shadow-inner">
               <span
                 className="material-symbols-outlined text-4xl text-text-secondary icon-filled"
@@ -83,7 +83,7 @@ export const EmptyDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/onboarding/connect-account')}
-              className="w-full max-w-xs bg-primary-fixed text-on-primary-fixed font-body-lg text-body-lg font-semibold py-3.5 rounded-2xl hover:opacity-90 transition-opacity active:scale-[0.98] shadow-md cursor-pointer"
+              className="w-full max-w-xs btn-primary text-body-lg py-3.5 hover:opacity-90 transition-opacity active:scale-[0.98] shadow-md cursor-pointer"
             >
               Connect Account
             </button>

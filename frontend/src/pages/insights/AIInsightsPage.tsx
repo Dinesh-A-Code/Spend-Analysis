@@ -145,7 +145,7 @@ export const AIInsightsPage: React.FC = () => {
               <p className="text-body-sm">Analyzing financial heuristics...</p>
             </div>
           ) : filteredInsights.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-surface-container-low border border-border-subtle text-center text-text-secondary">
+            <div className="ui-card p-8 text-center text-text-secondary">
               <span className="material-symbols-outlined text-4xl mb-2 text-text-secondary opacity-50">
                 auto_awesome
               </span>

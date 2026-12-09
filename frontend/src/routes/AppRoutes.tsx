@@ -47,7 +47,7 @@ export const AppRoutes: React.FC = () => {
           <button
             type="button"
             onClick={() => void retryConnection()}
-            className="mt-2 w-full bg-primary-fixed text-on-primary-fixed font-body-lg text-body-lg font-semibold py-3.5 rounded-2xl hover:opacity-90 transition-opacity cursor-pointer"
+            className="mt-2 w-full btn-primary text-body-lg py-3.5 hover:opacity-90 transition-opacity cursor-pointer"
           >
             Try again
           </button>

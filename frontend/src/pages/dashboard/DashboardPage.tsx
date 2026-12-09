@@ -5,6 +5,8 @@ import { api } from '../../services/api.js';
 import { EmptyDashboard } from '../../components/dashboard/EmptyDashboard.js';
 import { PaymentSourceDrillDownSheet } from '../../components/dashboard/PaymentSourceDrillDownSheet.js';
 import { SpendingLineChart } from '../../components/dashboard/SpendingLineChart.js';
+import { Amount } from '../../components/common/Amount.js';
+import { useCloseOnBack } from '../../services/backButton.js';
 import type {
   Period,
   PaymentSource,
@@ -34,6 +36,8 @@ export const DashboardPage: React.FC = () => {
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedPaymentSource, setSelectedPaymentSource] = useState<PaymentSource | null>(null);
+  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
+  useCloseOnBack(periodMenuOpen, () => setPeriodMenuOpen(false));
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'there';
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
@@ -157,230 +161,272 @@ export const DashboardPage: React.FC = () => {
   // The chart stops at the anchor date: days after it have not happened yet
   const chartEnd = endDate && analyticsData?.date && analyticsData.date < endDate ? analyticsData.date : endDate;
 
-  const PERIODS: Array<{ id: Period; label: string; icon: string }> = [
-    { id: 'daily', label: 'Daily', icon: 'today' },
-    { id: 'weekly', label: 'Weekly', icon: 'date_range' },
-    { id: 'monthly', label: 'Monthly', icon: 'calendar_month' },
+  const PERIODS: Array<{ id: Period; label: string }> = [
+    { id: 'daily', label: 'Daily' },
+    { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' },
   ];
+  const periodName = PERIODS.find((p) => p.id === period)?.label ?? 'Monthly';
 
-  const SOURCES: Array<{ id: PaymentSource; label: string; icon: string; color: string }> = [
-    { id: 'Google Pay', label: 'GPay', icon: 'account_balance_wallet', color: '#3B82F6' },
-    { id: 'PhonePe', label: 'PhonePe', icon: 'payments', color: '#8B5CF6' },
-    { id: 'Paytm', label: 'Paytm', icon: 'qr_code_scanner', color: '#06B6D4' },
-    { id: 'Unknown/Other', label: 'Other', icon: 'help_outline', color: '#919095' },
+  const SOURCES: Array<{ id: PaymentSource; label: string; badge: string }> = [
+    { id: 'Google Pay', label: 'GPay', badge: 'bg-pastel-blue' },
+    { id: 'PhonePe', label: 'PhonePe', badge: 'bg-[#EAE2FF]' },
+    { id: 'Paytm', label: 'Paytm', badge: 'bg-pastel-yellow' },
+    { id: 'Unknown/Other', label: 'Other', badge: 'bg-surface-container-highest' },
   ];
   const visibleSources = SOURCES.filter((s) => s.id !== 'Unknown/Other' || upiSources['Unknown/Other'] > 0);
 
+  const recentTransactions = [...contributingTransactions]
+    .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id)
+    .slice(0, 4);
+
   return (
     <div className="flex flex-col flex-1 w-full antialiased pb-12">
-      {/* Top App Bar */}
-      <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background/90 backdrop-blur-md top-0 z-40 sticky">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-400 via-orange-600 to-rose-700 flex items-center justify-center text-lg font-semibold text-white shadow-[0_4px_14px_rgba(234,88,12,0.35)]">
-            {initial}
+      <main className="space-y-4 max-w-4xl mx-auto w-full">
+        {/* Header panel: total for the period */}
+        <section className="ui-panel mx-2 mt-2 px-4 pt-4 pb-7 text-center">
+          <div className="flex justify-between items-center">
+            <span className="icon-btn w-12 h-12 text-body-lg font-semibold" aria-hidden="true">{initial}</span>
+            <button type="button" aria-label="Notifications" className="icon-btn w-12 h-12 active:scale-95 transition-transform cursor-pointer">
+              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
+            </button>
           </div>
-          <div>
-            <p className="text-body-sm text-text-secondary">Hello, {firstName}</p>
-            <h1 className="text-headline-md font-semibold text-text-primary">Spend Analysis</h1>
-          </div>
-        </div>
-        <button type="button" aria-label="Notifications" className="icon-btn w-12 h-12 active:scale-95 transition-transform cursor-pointer">
-          <span className="material-symbols-outlined text-xl" aria-hidden="true">notifications</span>
-        </button>
-      </header>
+          <p className="mt-2 text-body-sm text-on-surface-variant">Hello, {firstName}</p>
+          <p className="mt-3 text-body-sm font-medium text-text-primary">{periodTitle}</p>
+          <h1 className="mt-1 text-[40px] leading-[48px] font-semibold tracking-tight text-text-primary">
+            <Amount value={totalSpending} />
+          </h1>
 
-      <main className="px-margin-mobile space-y-5 max-w-4xl mx-auto w-full mt-1">
-        {/* Period chips */}
-        <div className="flex gap-2" role="tablist" aria-label="Period">
-          {PERIODS.map((p) => {
-            const isActive = period === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setPeriod(p.id)}
-                className={`chip cursor-pointer ${isActive ? 'chip-active' : ''}`}
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{p.icon}</span>
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Spending card with cumulative chart */}
-        <section className="card-glass p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-body-sm text-text-secondary">{periodTitle}</p>
-              <h2 className="mt-1 text-[34px] leading-[40px] font-light tracking-tight text-text-primary">
-                <span className="text-text-secondary">₹</span>
-                {totalSpending.toLocaleString('en-IN')}
-              </h2>
-            </div>
-            {periodLabel && (
-              <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-body-sm text-on-surface-variant">
-                {periodLabel}
+          {/* Period dropdown */}
+          <div className="relative inline-block mt-3">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={periodMenuOpen}
+              aria-label={`Period: ${periodName}`}
+              onClick={() => setPeriodMenuOpen((open) => !open)}
+              className="chip cursor-pointer"
+            >
+              {periodName}
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {periodMenuOpen ? 'expand_less' : 'expand_more'}
               </span>
+            </button>
+            {periodMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" aria-hidden="true" onClick={() => setPeriodMenuOpen(false)} />
+                <ul role="listbox" aria-label="Period" className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 w-40 ui-card rounded-2xl p-2 text-left">
+                  {PERIODS.map((p) => {
+                    const selected = p.id === period;
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            setPeriod(p.id);
+                            setPeriodMenuOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-body-sm text-text-primary hover:bg-surface-container-high cursor-pointer"
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 shrink-0 ${selected ? 'border-text-primary bg-text-primary shadow-[inset_0_0_0_2px_#fff]' : 'border-outline-variant bg-surface-container-highest'}`}
+                            aria-hidden="true"
+                          />
+                          {p.label}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </div>
-          {startDate && chartEnd && (
-            <SpendingLineChart transactions={contributingTransactions} startDate={startDate} endDate={chartEnd} />
+          {periodLabel && (
+            <div className="mt-3">
+              <span className="badge bg-pastel-green">{periodLabel}</span>
+            </div>
           )}
         </section>
 
-        {/* Where you paid */}
-        <section className="space-y-3">
-          <h3 className="text-headline-md font-semibold text-text-primary">Where you paid</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {visibleSources.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSelectedPaymentSource(s.id)}
-                className="card-glass rounded-3xl p-4 text-left transition-transform active:scale-[0.97] cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 mb-4">
-                  <span
-                    className="w-9 h-9 rounded-full flex items-center justify-center border border-white/10"
-                    style={{ background: `${s.color}22` }}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" style={{ color: s.color }} aria-hidden="true">
-                      {s.icon}
-                    </span>
-                  </span>
-                  <span className="text-body-sm font-medium text-on-surface">{s.label}</span>
-                </div>
-                <p className="text-[22px] leading-7 font-light text-text-primary">
-                  <span className="text-text-secondary">₹</span>
-                  {upiSources[s.id].toLocaleString('en-IN')}
-                </p>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Categories donut */}
-          <section className="card-glass p-6">
-            <h3 className="text-headline-md font-semibold text-text-primary mb-6">Categories</h3>
-            <div className="flex items-center justify-between">
-              <div className="relative w-32 h-32 shrink-0">
-                <div
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    background: `conic-gradient(${gradientString})`,
-                    WebkitMask: 'radial-gradient(farthest-side, transparent 74%, #000 75%)',
-                    mask: 'radial-gradient(farthest-side, transparent 74%, #000 75%)',
-                  }}
-                />
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-metadata text-text-secondary">Spent</span>
-                  <span className="text-body-sm font-medium text-text-primary">
-                    ₹{totalCatSpend.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-3 flex-1 ml-6">
-                {categoriesEntries.length === 0 ? (
-                  <p className="text-body-sm text-text-secondary">No category data for this period.</p>
-                ) : (
-                  categoriesEntries.slice(0, 4).map(([cat, amount]) => (
-                    <div key={cat} className="flex items-center justify-between text-body-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CATEGORY_COLORS[cat] || '#8E9192' }} />
-                        <span className="text-text-primary">{cat}</span>
-                      </div>
-                      <span className="text-on-surface-variant">{formatPercentage(amount, totalCatSpend)}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+        <div className="px-margin-mobile space-y-4">
+          {/* Where you paid */}
+          <section aria-label="Where you paid" className="flex overflow-x-auto gap-3 no-scrollbar -mx-margin-mobile px-margin-mobile scroll-px-margin-mobile snap-x py-3 -my-3">
+            {visibleSources.map((s) => {
+              const share = totalSpending > 0 ? Math.round((upiSources[s.id] / totalSpending) * 100) : 0;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedPaymentSource(s.id)}
+                  className="ui-card rounded-3xl min-w-[160px] flex-1 p-4 text-left snap-start transition-transform active:scale-[0.97] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-body-sm font-medium text-text-primary">{s.label}</span>
+                    <span className={`badge ${s.badge}`}>{share}%</span>
+                  </div>
+                  <p className="mt-4 text-[22px] leading-7 font-semibold text-text-primary">
+                    <Amount value={upiSources[s.id]} />
+                  </p>
+                </button>
+              );
+            })}
           </section>
 
-          {/* Spending plan, or an invitation to set one */}
-          {planComparisonList.length === 0 ? (
-            <section className="card-glass p-6 flex flex-col gap-4">
-              <div className="flex items-start gap-3">
-                <span className="icon-btn w-11 h-11 shrink-0">
-                  <span className="material-symbols-outlined text-xl" aria-hidden="true">track_changes</span>
-                </span>
-                <h3 className="text-headline-md font-normal text-text-primary leading-snug">
-                  Track your spending in more detail?
-                </h3>
+          {/* Spending through the period */}
+          {startDate && chartEnd && contributingTransactions.length > 0 && period !== 'daily' && (
+            <section className="ui-card p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-body-lg font-semibold text-text-primary">Spending over time</h2>
+                {periodLabel && <span className="text-body-sm text-text-secondary">{periodLabel}</span>}
               </div>
-              <p className="text-body-sm text-text-secondary">
-                Set a monthly spending target for each category and see how close you are.
-              </p>
-              <button type="button" onClick={() => navigate('/budget')} className="btn-silver w-full py-3.5 text-body-lg cursor-pointer active:scale-[0.98] transition-transform">
-                Set Category Targets
-              </button>
+              <SpendingLineChart transactions={contributingTransactions} startDate={startDate} endDate={chartEnd} />
             </section>
-          ) : (
-            <section className="card-glass p-6 flex flex-col gap-5">
-              <h3 className="text-headline-md font-semibold text-text-primary">Spending Plan</h3>
-              {topPlans.map((plan) => {
-                const isOver = plan.status === 'over_budget';
-                const pct =
-                  plan.limit_amount > 0
-                    ? Math.min(100, Math.round((plan.actual_month_to_date / plan.limit_amount) * 100))
-                    : 100;
-                return (
-                  <div key={plan.category}>
-                    <div className="flex justify-between text-body-sm mb-2">
-                      <span className="text-on-surface font-medium">{plan.category}</span>
-                      <span className={isOver ? 'text-status-error font-semibold' : 'text-on-surface-variant'}>
-                        ₹{plan.actual_month_to_date.toLocaleString('en-IN')} / ₹{plan.limit_amount.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-white/[0.07] rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${isOver ? 'bg-status-error' : 'bg-gradient-to-r from-zinc-300 to-white'}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Categories donut */}
+            <section className="ui-card p-5">
+              <h2 className="text-body-lg font-semibold text-text-primary mb-5">Categories</h2>
+              <div className="flex items-center justify-between">
+                <div className="relative w-32 h-32 shrink-0">
+                  <div
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                      background: `conic-gradient(${gradientString})`,
+                      WebkitMask: 'radial-gradient(farthest-side, transparent 76%, #000 77%)',
+                      mask: 'radial-gradient(farthest-side, transparent 76%, #000 77%)',
+                    }}
+                  />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-metadata text-text-secondary">Spent</span>
+                    <span className="text-body-sm font-semibold text-text-primary">
+                      ₹{totalCatSpend.toLocaleString('en-IN')}
+                    </span>
                   </div>
-                );
-              })}
-              <button type="button" onClick={() => navigate('/budget')} className="btn-silver w-full py-3 mt-1 text-body-sm cursor-pointer active:scale-[0.98] transition-transform">
-                Manage spending plan
-              </button>
+                </div>
+                <div className="space-y-3 flex-1 ml-6">
+                  {categoriesEntries.length === 0 ? (
+                    <p className="text-body-sm text-text-secondary">No category data for this period.</p>
+                  ) : (
+                    categoriesEntries.slice(0, 4).map(([cat, amount]) => (
+                      <div key={cat} className="flex items-center justify-between text-body-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: CATEGORY_COLORS[cat] || '#8E9192' }} />
+                          <span className="text-text-primary">{cat}</span>
+                        </div>
+                        <span className="text-text-secondary">{formatPercentage(amount, totalCatSpend)}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Spending plan, or an invitation to set one */}
+            {planComparisonList.length === 0 ? (
+              <section className="ui-card p-5 flex flex-col gap-4">
+                <h2 className="text-body-lg font-semibold text-text-primary">Track your spending in more detail?</h2>
+                <p className="text-body-sm text-text-secondary">
+                  Set a monthly spending target for each category and see how close you are.
+                </p>
+                <button type="button" onClick={() => navigate('/budget')} className="btn-primary self-end px-5 py-3 text-body-sm cursor-pointer active:scale-[0.98] transition-transform">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">track_changes</span>
+                  Set targets
+                </button>
+              </section>
+            ) : (
+              <section className="ui-card p-5 flex flex-col gap-4">
+                <h2 className="text-body-lg font-semibold text-text-primary">Spending plan</h2>
+                {topPlans.map((plan) => {
+                  const isOver = plan.status === 'over_budget';
+                  const pct =
+                    plan.limit_amount > 0
+                      ? Math.min(100, Math.round((plan.actual_month_to_date / plan.limit_amount) * 100))
+                      : 100;
+                  return (
+                    <div key={plan.category}>
+                      <div className="flex justify-between text-body-sm mb-2">
+                        <span className="text-text-primary font-medium">{plan.category}</span>
+                        <span className={isOver ? 'text-status-error font-semibold' : 'text-text-secondary'}>
+                          ₹{plan.actual_month_to_date.toLocaleString('en-IN')} / ₹{plan.limit_amount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${isOver ? 'bg-status-error' : 'bg-text-primary'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                <button type="button" onClick={() => navigate('/budget')} className="btn-primary self-end px-5 py-3 text-body-sm cursor-pointer active:scale-[0.98] transition-transform">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+                  Manage plan
+                </button>
+              </section>
+            )}
+          </div>
+
+          {/* Transactions in the period */}
+          {recentTransactions.length > 0 && (
+            <section className="ui-card p-5">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-headline-md font-semibold text-text-primary">Transactions</h2>
+                <button type="button" onClick={() => navigate('/transactions')} className="text-body-sm text-text-secondary underline underline-offset-2 cursor-pointer">
+                  See All
+                </button>
+              </div>
+              <ul>
+                {recentTransactions.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 py-2.5">
+                    <span className="w-10 h-10 rounded-full bg-pastel-red flex items-center justify-center shrink-0" aria-hidden="true">
+                      <span className="material-symbols-outlined text-[20px] text-[#B42318]">north_east</span>
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-body-sm font-semibold text-text-primary truncate">{t.merchant || t.description}</p>
+                      <p className="text-metadata text-text-secondary">
+                        {fmt(t.transaction_date, { day: 'numeric', month: 'short' })} · {t.payment_source}
+                      </p>
+                    </div>
+                    <span className="text-body-sm font-semibold text-text-primary">
+                      <Amount value={t.amount} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Insights */}
+          {insights.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-headline-md font-semibold text-text-primary">Insights</h2>
+              <div className="flex overflow-x-auto gap-3 py-3 -my-3 no-scrollbar -mx-margin-mobile px-margin-mobile scroll-px-margin-mobile md:mx-0 md:px-0 snap-x">
+                {insights.map((insight) => {
+                  const isWarning = insight.insight_type === 'Alert' || insight.category === 'Food_Plan_Exceeded';
+                  return (
+                    <div key={insight.id} className="ui-card rounded-3xl min-w-[280px] max-w-[320px] p-4 snap-center flex items-start gap-3">
+                      <span
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isWarning ? 'bg-pastel-yellow' : 'bg-pastel-blue'}`}
+                      >
+                        <span
+                          className={`material-symbols-outlined text-[20px] icon-filled ${isWarning ? 'text-[#A15C07]' : 'text-[#1D4ED8]'}`}
+                          aria-hidden="true"
+                        >
+                          {isWarning ? 'warning' : 'lightbulb'}
+                        </span>
+                      </span>
+                      <p className="text-body-sm leading-snug text-on-surface-variant">{insight.insight_text}</p>
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           )}
         </div>
-
-        {/* Insights */}
-        {insights.length > 0 && (
-          <section className="space-y-3">
-            <h3 className="text-headline-md font-semibold text-text-primary">Insights</h3>
-            <div className="flex overflow-x-auto gap-3 pb-2 no-scrollbar -mx-margin-mobile px-margin-mobile md:mx-0 md:px-0 snap-x">
-              {insights.map((insight) => {
-                const isWarning = insight.insight_type === 'Alert' || insight.category === 'Food_Plan_Exceeded';
-                return (
-                  <div key={insight.id} className="card-glass rounded-3xl min-w-[280px] max-w-[320px] p-4 snap-center flex items-start gap-3">
-                    <span
-                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 border border-white/10 ${
-                        isWarning ? 'bg-status-warning/15' : 'bg-white/[0.06]'
-                      }`}
-                    >
-                      <span
-                        className={`material-symbols-outlined text-[18px] icon-filled ${isWarning ? 'text-status-warning' : 'text-text-primary'}`}
-                        aria-hidden="true"
-                      >
-                        {isWarning ? 'warning' : 'lightbulb'}
-                      </span>
-                    </span>
-                    <p className="text-body-sm leading-snug text-on-surface-variant">{insight.insight_text}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
       </main>
 
       {/* Payment Source Drill-Down Bottom Sheet */}

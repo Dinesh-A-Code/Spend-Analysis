@@ -142,7 +142,7 @@ export const BudgetPage: React.FC = () => {
         </div>
 
         {/* Monthly Spending Plan Overall Card */}
-        <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 space-y-5 shadow-sm">
+        <div className="ui-card p-6 space-y-5">
           <div>
             <span className="font-label-bold text-label-bold uppercase tracking-wider text-text-secondary">
               Monthly Spending Plan
@@ -189,7 +189,7 @@ export const BudgetPage: React.FC = () => {
 
         {/* Insight Banner */}
         {alertInsight && (
-          <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-4 flex items-center justify-between gap-3 shadow-sm">
+          <div className="ui-card p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-status-error/10 text-status-error flex items-center justify-center shrink-0">
                 <span className="material-symbols-outlined text-lg icon-filled">warning</span>
@@ -300,7 +300,7 @@ export const BudgetPage: React.FC = () => {
       {/* Edit Budget Modal */}
       {editingCategory && (
         <div
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
+          className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
           onClick={() => setEditingCategory(null)}
         >
           <div
@@ -358,7 +358,7 @@ export const BudgetPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isUpdating}
-                  className="flex-1 py-3 px-4 rounded-xl bg-primary-fixed text-on-primary-fixed font-body-sm font-semibold hover:opacity-90 transition-opacity active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                  className="flex-1 py-3 px-4 btn-primary text-body-sm hover:opacity-90 transition-opacity active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                 >
                   {isUpdating ? 'Saving...' : 'Save Plan'}
                 </button>

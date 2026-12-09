@@ -169,7 +169,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 rounded-full border border-border-subtle text-text-primary font-label-bold text-label-bold hover:bg-surface-container-highest active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm bg-surface-container-high disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full h-12 btn-primary text-body-lg hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
             >
               {isSubmitting ? (
                 <>

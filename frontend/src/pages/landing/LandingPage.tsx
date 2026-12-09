@@ -113,7 +113,7 @@ export const LandingPage: React.FC = () => {
 
               {/* Hero Visual (Mockup Dashboard Preview) */}
               <div className="flex-1 w-full max-w-md md:max-w-none relative">
-                <div className="relative w-full rounded-2xl border border-border-subtle bg-surface-container-low p-6 shadow-2xl space-y-5">
+                <div className="ui-card relative w-full p-6 shadow-2xl space-y-5">
                   {/* Top Mock Window Bar */}
                   <div className="flex justify-between items-center pb-4 border-b border-border-subtle">
                     <div className="flex items-center gap-2">
@@ -190,7 +190,7 @@ export const LandingPage: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
               {/* Feature 1: Wide */}
-              <div className="md:col-span-8 bg-surface-container-low rounded-2xl border border-border-subtle p-8 flex flex-col md:flex-row gap-6 items-center shadow-sm">
+              <div className="ui-card md:col-span-8 p-8 flex flex-col md:flex-row gap-6 items-center">
                 <div className="flex-1 space-y-3">
                   <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-accent-insight-blue">
                     <span className="material-symbols-outlined text-2xl">lock</span>
@@ -209,7 +209,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               {/* Feature 2: Square */}
-              <div className="md:col-span-4 bg-surface-container-low rounded-2xl border border-border-subtle p-8 flex flex-col justify-between space-y-4 shadow-sm">
+              <div className="ui-card md:col-span-4 p-8 flex flex-col justify-between space-y-4">
                 <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-accent-insight-purple">
                   <span className="material-symbols-outlined text-2xl">payments</span>
                 </div>
@@ -224,7 +224,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               {/* Feature 3: Square */}
-              <div className="md:col-span-4 bg-surface-container-low rounded-2xl border border-border-subtle p-8 flex flex-col justify-between space-y-4 shadow-sm">
+              <div className="ui-card md:col-span-4 p-8 flex flex-col justify-between space-y-4">
                 <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-status-success">
                   <span className="material-symbols-outlined text-2xl">monitoring</span>
                 </div>
@@ -239,7 +239,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               {/* Feature 4: Wide */}
-              <div className="md:col-span-8 bg-surface-container-low rounded-2xl border border-border-subtle p-8 flex flex-col justify-between space-y-4 shadow-sm">
+              <div className="ui-card md:col-span-8 p-8 flex flex-col justify-between space-y-4">
                 <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-2xl">auto_awesome</span>
                 </div>
@@ -270,7 +270,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 text-center space-y-4 shadow-sm">
+              <div className="ui-card p-6 text-center space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-surface-container border border-border-subtle flex items-center justify-center text-accent-insight-blue font-bold text-xl">
                   01
                 </div>
@@ -282,7 +282,7 @@ export const LandingPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 text-center space-y-4 shadow-sm">
+              <div className="ui-card p-6 text-center space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-surface-container border border-border-subtle flex items-center justify-center text-accent-insight-purple font-bold text-xl">
                   02
                 </div>
@@ -294,7 +294,7 @@ export const LandingPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 text-center space-y-4 shadow-sm">
+              <div className="ui-card p-6 text-center space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-surface-container border border-border-subtle flex items-center justify-center text-status-success font-bold text-xl">
                   03
                 </div>
@@ -306,7 +306,7 @@ export const LandingPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 text-center space-y-4 shadow-sm">
+              <div className="ui-card p-6 text-center space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-surface-container border border-border-subtle flex items-center justify-center text-status-warning font-bold text-xl">
                   04
                 </div>
@@ -380,7 +380,7 @@ export const LandingPage: React.FC = () => {
               </div>
 
               <div className="flex-1 w-full max-w-sm">
-                <div className="aspect-square rounded-3xl bg-surface-container-low border border-border-subtle p-8 flex flex-col items-center justify-center text-center space-y-4 shadow-xl">
+                <div className="ui-card aspect-square p-8 flex flex-col items-center justify-center text-center space-y-4 shadow-xl">
                   <div className="w-24 h-24 rounded-full bg-status-success/10 border border-status-success/30 flex items-center justify-center text-status-success">
                     <span className="material-symbols-outlined text-5xl">verified_user</span>
                   </div>

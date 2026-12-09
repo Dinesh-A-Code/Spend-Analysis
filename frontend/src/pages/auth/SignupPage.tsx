@@ -217,13 +217,13 @@ export const SignupPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full bg-primary-fixed-dim hover:bg-primary-fixed text-on-primary-fixed text-body-lg font-semibold py-4 rounded-xl shadow-lg shadow-black/20 transition-all active:scale-[0.98] flex justify-center items-center cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full btn-primary hover:opacity-90 text-body-lg py-4 transition-all active:scale-[0.98] flex justify-center items-center cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isSubmitting ? 'Creating account...' : 'Create account'}
             </button>
             <p className="text-center text-body-sm font-body-sm text-text-secondary">
               Already have an account?{' '}
-              <Link to="/login" className="text-accent-insight-purple hover:text-white transition-colors font-medium ml-1">
+              <Link to="/login" className="text-accent-insight-purple hover:opacity-80 transition-colors font-medium ml-1">
                 Log in
               </Link>
             </p>

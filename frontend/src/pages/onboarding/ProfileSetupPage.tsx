@@ -214,7 +214,7 @@ export const ProfileSetupPage: React.FC = () => {
             type="button"
             onClick={handleContinue}
             disabled={isSubmitting}
-            className="w-full bg-primary text-on-primary font-headline-md text-headline-md py-3.5 rounded-xl hover:opacity-90 active:scale-[0.98] transition-all flex items-center justify-center font-semibold cursor-pointer disabled:opacity-70"
+            className="w-full btn-primary text-body-lg py-4 hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-70"
           >
             {isSubmitting ? 'Saving...' : 'Continue'}
           </button>

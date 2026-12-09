@@ -88,7 +88,7 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
+      className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
       onClick={onClose}
     >
       <div

@@ -212,7 +212,7 @@ export const ConsentPage: React.FC = () => {
               </span>
             )}
           </div>
-          <span className="font-body-sm text-body-sm text-text-primary group-hover:text-white transition-colors select-none">
+          <span className="font-body-sm text-body-sm text-text-primary group-hover:text-on-surface-variant transition-colors select-none">
             I understand and agree to the above data access.
           </span>
         </label>
@@ -222,7 +222,7 @@ export const ConsentPage: React.FC = () => {
             type="button"
             disabled={!consentAgreed || isSubmitting}
             onClick={handleApprove}
-            className="w-full bg-accent-insight-blue text-white font-headline-md text-headline-md py-3.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98] font-semibold cursor-pointer flex items-center justify-center gap-2"
+            className="w-full btn-primary text-body-lg py-4 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.98] font-semibold cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

@@ -202,7 +202,7 @@ export const AnalyticsPage: React.FC = () => {
         </div>
 
         {/* Period Selector */}
-        <div className="flex bg-surface-container p-1 rounded-xl max-w-sm">
+        <div className="segmented max-w-sm">
           {(['daily', 'weekly', 'monthly'] as Period[]).map((p) => {
             const isActive = period === p;
             return (
@@ -210,13 +210,10 @@ export const AnalyticsPage: React.FC = () => {
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
-                className={`flex-1 py-2 font-label-bold text-label-bold rounded-lg transition-colors capitalize cursor-pointer ${
-                  isActive
-                    ? 'text-on-surface bg-surface-container-highest shadow-sm font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
+                aria-pressed={isActive}
+                className={`segmented-item cursor-pointer ${isActive ? 'segmented-item-active' : 'hover:text-text-primary'}`}
               >
-                {p}
+                {p.charAt(0).toUpperCase() + p.slice(1)}
               </button>
             );
           })}
@@ -232,7 +229,7 @@ export const AnalyticsPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Total Spent Overview Card */}
-            <div className="col-span-1 md:col-span-12 bg-surface-container-low rounded-2xl border border-border-subtle p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-sm">
+            <div className="ui-card col-span-1 md:col-span-12 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
                 <h3 className="font-body-sm text-body-sm text-on-surface-variant mb-1">
                   Total spent
@@ -265,7 +262,7 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Category Breakdown Donut */}
-            <div className="col-span-1 md:col-span-6 bg-surface-container-low rounded-2xl border border-border-subtle p-6 shadow-sm">
+            <div className="ui-card col-span-1 md:col-span-6 p-6">
               <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-6">
                 Where your money went
               </h3>
@@ -312,7 +309,7 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Spending Trend (Accurate Multi-Month Trend Bars) */}
-            <div className="col-span-1 md:col-span-6 bg-surface-container-low rounded-2xl border border-border-subtle p-6 flex flex-col shadow-sm">
+            <div className="ui-card col-span-1 md:col-span-6 p-6 flex flex-col">
               <div className="flex justify-between items-center mb-6">
                 <h3 className="font-headline-md text-headline-md font-semibold text-text-primary">
                   Spending trend
@@ -365,7 +362,7 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Categories Comparison List */}
-            <div className="col-span-1 md:col-span-7 bg-surface-container-low rounded-2xl border border-border-subtle p-6 shadow-sm">
+            <div className="ui-card col-span-1 md:col-span-7 p-6">
               <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-4">
                 Categories
               </h3>
@@ -402,7 +399,7 @@ export const AnalyticsPage: React.FC = () => {
 
             {/* Payment Source Breakdown */}
             <div className="col-span-1 md:col-span-5 space-y-5">
-              <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 shadow-sm">
+              <div className="ui-card p-6">
                 <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-4">
                   By payment source
                 </h3>
@@ -438,7 +435,7 @@ export const AnalyticsPage: React.FC = () => {
 
               {/* AI Insights Card */}
               {insights.length > 0 && (
-                <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 shadow-sm">
+                <div className="ui-card p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-accent-insight-purple icon-filled">

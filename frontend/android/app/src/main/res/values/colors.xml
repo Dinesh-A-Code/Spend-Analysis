@@ -2,5 +2,5 @@
 <resources>
     <!-- Matches the web app's `background` colour (tailwind.config.js) so the
          status bar and gesture bar areas blend with the app. -->
-    <color name="app_background">#0E0E10</color>
+    <color name="app_background">#F2F2F4</color>
 </resources>

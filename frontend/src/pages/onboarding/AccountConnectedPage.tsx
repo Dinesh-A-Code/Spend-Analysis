@@ -46,7 +46,7 @@ export const AccountConnectedPage: React.FC = () => {
 
         {/* Connected State Card */}
         <section className="mb-8">
-          <div className="bg-surface-container-high border border-border-subtle rounded-xl p-5 flex justify-between items-center shadow-lg shadow-black/20">
+          <div className="bg-surface-container-high border border-border-subtle rounded-xl p-5 flex justify-between items-center shadow-lg shadow-black/5">
             <div className="flex flex-col">
               <span className="font-headline-md text-headline-md font-semibold text-text-primary">
                 {institutionName}
@@ -137,7 +137,7 @@ export const AccountConnectedPage: React.FC = () => {
         <button
           type="button"
           onClick={handleGoToDashboard}
-          className="w-full h-14 bg-primary text-on-primary font-headline-md text-headline-md font-semibold rounded-xl shadow-[0_8px_20px_rgba(199,198,206,0.15)] active:scale-[0.98] transition-all duration-200 mb-3 flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
+          className="w-full h-14 btn-primary text-body-lg active:scale-[0.98] transition-all duration-200 mb-3 cursor-pointer hover:opacity-90"
         >
           <span>Go to Dashboard</span>
           <span className="material-symbols-outlined text-xl">arrow_forward</span>

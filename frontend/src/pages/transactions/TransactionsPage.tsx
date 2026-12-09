@@ -154,7 +154,7 @@ export const TransactionsPage: React.FC = () => {
         </div>
 
         {/* Total Spent Card */}
-        <div className="bg-surface-container-low rounded-2xl border border-border-subtle p-6 shadow-sm">
+        <div className="ui-card p-6">
           <h3 className="font-body-sm text-body-sm text-on-surface-variant mb-1">
             Total spent this period
           </h3>
@@ -164,7 +164,7 @@ export const TransactionsPage: React.FC = () => {
         </div>
 
         {/* Period Selector */}
-        <div className="flex bg-surface-container p-1 rounded-xl max-w-sm">
+        <div className="segmented max-w-sm">
           {(['daily', 'weekly', 'monthly'] as Period[]).map((p) => {
             const isActive = period === p;
             return (
@@ -172,13 +172,10 @@ export const TransactionsPage: React.FC = () => {
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
-                className={`flex-1 py-2 font-label-bold text-label-bold rounded-lg transition-colors capitalize cursor-pointer ${
-                  isActive
-                    ? 'text-on-surface bg-surface-container-highest shadow-sm font-semibold'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
+                aria-pressed={isActive}
+                className={`segmented-item cursor-pointer ${isActive ? 'segmented-item-active' : 'hover:text-text-primary'}`}
               >
-                {p}
+                {p.charAt(0).toUpperCase() + p.slice(1)}
               </button>
             );
           })}
@@ -261,7 +258,7 @@ export const TransactionsPage: React.FC = () => {
               <p className="text-body-sm">Loading transactions...</p>
             </div>
           ) : filteredTransactions.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-surface-container-low border border-border-subtle text-center text-text-secondary">
+            <div className="ui-card p-8 text-center text-text-secondary">
               <span className="material-symbols-outlined text-4xl mb-2 text-text-secondary opacity-50">
                 receipt_long
               </span>
@@ -275,7 +272,7 @@ export const TransactionsPage: React.FC = () => {
                   key={tx.id}
                   type="button"
                   onClick={() => setSelectedTransaction(tx)}
-                  className="w-full bg-surface-container hover:bg-surface-container-high transition-colors p-4 rounded-2xl border border-border-subtle flex items-center justify-between text-left cursor-pointer group"
+                  className="ui-card w-full hover:bg-surface-container-high transition-colors p-4 flex items-center justify-between text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-3.5">
                     <div className="w-11 h-11 rounded-full bg-surface-container-low flex items-center justify-center border border-border-subtle text-text-primary group-hover:border-accent-insight-blue/30 transition-colors">

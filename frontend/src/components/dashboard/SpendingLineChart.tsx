@@ -74,14 +74,14 @@ export const SpendingLineChart: React.FC<Props> = ({ transactions, startDate, en
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="flex-1 min-w-0 w-full h-40 overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="spend-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              <stop offset="0%" stopColor="#111113" stopOpacity="0.10" />
+              <stop offset="100%" stopColor="#111113" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <line x1={W} y1={0} x2={W} y2={H} stroke="rgba(255,255,255,0.18)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-          <line x1={0} y1={H} x2={W} y2={H} stroke="rgba(255,255,255,0.12)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+          <line x1={W} y1={0} x2={W} y2={H} stroke="rgba(17,17,19,0.18)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+          <line x1={0} y1={H} x2={W} y2={H} stroke="rgba(17,17,19,0.12)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
           <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#spend-fill)" />
-          <path d={line} fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d={line} fill="none" stroke="#111113" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         </svg>
         <div className="flex flex-col justify-between text-body-sm text-text-secondary text-right shrink-0 h-40">
           {ticks.map((v, i) => (

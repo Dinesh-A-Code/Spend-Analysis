@@ -30,7 +30,7 @@ const GenericPlaceholder: React.FC<PlaceholderProps> = ({ title, icon, phase, de
         </button>
       </div>
 
-      <div className="w-full bg-surface-container border border-border-subtle rounded-2xl p-8 flex flex-col items-center gap-4 max-w-md shadow-lg">
+      <div className="ui-card w-full p-8 flex flex-col items-center gap-4 max-w-md">
         <div className="w-14 h-14 rounded-full bg-surface-container-high border border-border-subtle flex items-center justify-center text-accent-insight-blue">
           <span className="material-symbols-outlined text-3xl">{icon}</span>
         </div>

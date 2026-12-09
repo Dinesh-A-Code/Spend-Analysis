@@ -154,7 +154,7 @@ export const ConnectAccountPage: React.FC = () => {
         <button
           type="button"
           onClick={handleContinue}
-          className="w-full bg-text-primary text-background font-headline-md text-headline-md py-4 rounded-full flex items-center justify-center gap-2 hover:bg-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/50 active:scale-[0.98] font-semibold cursor-pointer"
+          className="w-full btn-primary text-body-lg py-4 hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-white/50 active:scale-[0.98] font-semibold cursor-pointer"
         >
           <span>Continue to consent</span>
           <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
@@ -164,7 +164,7 @@ export const ConnectAccountPage: React.FC = () => {
           <button
             type="button"
             onClick={handleSkip}
-            className="font-body-sm text-body-sm text-text-primary font-medium hover:text-white transition-colors py-1 cursor-pointer"
+            className="font-body-sm text-body-sm text-text-primary font-medium hover:opacity-80 transition-colors py-1 cursor-pointer"
           >
             Skip for now
           </button>

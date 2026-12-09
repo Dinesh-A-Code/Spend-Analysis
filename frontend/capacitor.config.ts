@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   plugins: {
     // The UI is always dark, so always use light status/gesture bar icons.
     SystemBars: {
-      style: 'DARK'
+      style: 'LIGHT'
     }
   }
 };

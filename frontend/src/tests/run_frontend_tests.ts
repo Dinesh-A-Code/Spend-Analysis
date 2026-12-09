@@ -241,21 +241,21 @@ test('5. Layout & Mobile Safe Area Verification', async (t) => {
     assert.ok(navBottomPadding.length > 0);
   });
 
-  await t.test('Soft dark palette token baseline conforms to specification', () => {
+  await t.test('Light palette token baseline conforms to specification', () => {
     const tokens = {
-      background: '#0E0E10',
-      surface: '#19191C',
-      card: '#222225',
-      textPrimary: '#F5F5F5',
-      textSecondary: '#A7A8AE',
-      navSurface: '#F9F9F9',
+      background: '#F2F2F4',
+      surface: '#FFFFFF',
+      card: '#F0F0F2',
+      textPrimary: '#111113',
+      textSecondary: '#6B6B73',
+      navSurface: '#FFFFFF',
     };
 
-    assert.equal(tokens.background, '#0E0E10');
-    assert.equal(tokens.surface, '#19191C');
-    assert.equal(tokens.card, '#222225');
-    assert.equal(tokens.textPrimary, '#F5F5F5');
-    assert.equal(tokens.textSecondary, '#A7A8AE');
+    assert.equal(tokens.background, '#F2F2F4');
+    assert.equal(tokens.surface, '#FFFFFF');
+    assert.equal(tokens.card, '#F0F0F2');
+    assert.equal(tokens.textPrimary, '#111113');
+    assert.equal(tokens.textSecondary, '#6B6B73');
   });
 });
 

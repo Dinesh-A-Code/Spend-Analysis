@@ -4,8 +4,8 @@
 
 @layer base {
   body {
-    background-color: #0E0E10;
-    color: #F5F5F5;
+    background-color: #F2F2F4;
+    color: #111113;
     font-family: 'Inter', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -25,59 +25,94 @@
 
 /* Glass panel effect */
 .glass-panel {
-  background: rgba(20, 20, 22, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
 .input-bg {
-  background-color: #222225;
+  background-color: #F4F4F5;
 }
 
 @layer components {
-  /* Card: soft top-lit gradient with a hairline edge */
-  .card-glass {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.35);
+  /* Card: white, large radius, soft shadow */
+  .ui-card {
+    background: #FFFFFF;
     border-radius: 1.75rem;
+    box-shadow: 0 1px 2px rgba(17, 17, 19, 0.04), 0 8px 24px rgba(17, 17, 19, 0.05);
   }
 
-  /* Pill chips (period and filter selectors) */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.5rem 1rem;
+  /* Soft grey panel (page header areas) */
+  .ui-panel {
+    background: #E9E9EC;
+    border-radius: 2rem;
+  }
+
+  /* Segmented control: grey track, white selected option */
+  .segmented {
+    display: flex;
+    padding: 4px;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
-    color: #E4E4E7;
+    background: #E6E6EA;
+  }
+  .segmented-item {
+    flex: 1;
+    padding: 0.5rem 0.75rem;
+    border-radius: 9999px;
+    color: #55555C;
     font-size: 14px;
     line-height: 20px;
     font-weight: 500;
+    text-align: center;
     transition: background-color 150ms, color 150ms;
   }
-  .chip:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
-  .chip-active,
-  .chip-active:hover {
-    background: #F5F5F5;
-    border-color: #F5F5F5;
-    color: #0E0E10;
+  .segmented-item-active {
+    background: #FFFFFF;
+    color: #111113;
+    box-shadow: 0 1px 3px rgba(17, 17, 19, 0.1);
   }
 
-  /* Primary call to action: silver pill */
-  .btn-silver {
-    background: linear-gradient(180deg, #FAFAFA 0%, #D4D4D8 55%, #A1A1AA 100%);
-    color: #0E0E10;
+  /* Small pill (filters, dropdown trigger) */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem 0.875rem;
     border-radius: 9999px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px rgba(0, 0, 0, 0.45);
-    font-weight: 600;
+    background: #E2E2E6;
+    color: #111113;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
   }
 
-  /* Round icon button */
+  /* Pastel badge, e.g. masked account number or a change percentage */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: #111113;
+  }
+
+  /* Primary call to action: near-black pill */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: #111113;
+    color: #FFFFFF;
+    border-radius: 9999px;
+    font-weight: 500;
+    box-shadow: 0 6px 16px rgba(17, 17, 19, 0.18);
+  }
+
+  /* Round white icon button */
   .icon-btn {
     display: inline-flex;
     align-items: center;
@@ -85,15 +120,10 @@
     width: 2.75rem;
     height: 2.75rem;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-    color: #F5F5F5;
+    background: #FFFFFF;
+    color: #111113;
+    box-shadow: 0 2px 10px rgba(17, 17, 19, 0.07);
   }
-}
-
-.input-glow:focus-within {
-  box-shadow: 0 0 0 1px #8B5CF6;
-  border-color: #8B5CF6;
 }
 
 /* Scrollbar utilities */

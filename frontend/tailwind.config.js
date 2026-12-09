@@ -8,54 +8,59 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Neutral near-black "glass" palette (UI refresh, Dec 2026)
-        'background': '#0E0E10',
-        'surface': '#0E0E10',
-        'surface-container': '#19191C',
-        'surface-container-low': '#141416',
-        'surface-container-high': '#222225',
-        'surface-container-highest': '#2B2B2F',
-        'surface-container-lowest': '#09090A',
-        'surface-bright': '#333337',
-        'surface-dim': '#0E0E10',
-        'surface-variant': '#2B2B2F',
+        // Light theme (UI refresh, Dec 2026): light grey page, white cards,
+        // near-black text and buttons, pastel badges.
+        'background': '#F2F2F4',
+        'surface': '#F2F2F4',
+        'surface-container': '#FFFFFF',
+        'surface-container-low': '#F7F7F8',
+        'surface-container-high': '#F0F0F2',
+        'surface-container-highest': '#E6E6EA',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-bright': '#EAEAED',
+        'surface-dim': '#F2F2F4',
+        'surface-variant': '#E6E6EA',
 
-        'text-primary': '#F5F5F5',
-        'text-secondary': '#A1A1AA',
-        'text-metadata': '#71717A',
-        
-        'on-background': '#e3e1e9',
-        'on-surface': '#e3e1e9',
-        'on-surface-variant': '#c7c6cb',
-        'on-secondary-fixed': '#1a1b21',
-        'on-tertiary-fixed-variant': '#45464f',
-        
-        'border-subtle': 'rgba(255, 255, 255, 0.08)',
-        'outline-variant': '#46464b',
-        'outline': '#919095',
+        'text-primary': '#111113',
+        'text-secondary': '#6B6B73',
+        'text-metadata': '#8E8E96',
 
-        'status-success': '#10B981',
-        'status-warning': '#F59E0B',
-        'status-error': '#EF4444',
-        
-        'accent-insight-purple': '#8B5CF6',
-        'accent-insight-blue': '#3B82F6',
-        'accent-upi-blue': '#3B82F6',
-        'accent-upi-purple': '#8B5CF6',
-        'accent-upi-cyan': '#06B6D4',
-        
-        'nav-surface': '#F9F9F9',
-        'primary-container': '#161618',
-        'primary': '#c7c6ce',
-        // Primary button tokens from the Stitch design references. Without these,
-        // bg-primary-fixed / text-on-primary(-fixed) classes compile to nothing and
-        // primary CTAs render with no fill or with unreadable light-on-light text.
-        'on-primary': '#2f3036',
-        'primary-fixed': '#e3e1ea',
-        'primary-fixed-dim': '#c7c6ce',
-        'on-primary-fixed': '#1a1b21',
-        'surface-tint': '#c7c6ce',
-        'secondary': '#c6c6ce'
+        'on-background': '#111113',
+        'on-surface': '#111113',
+        'on-surface-variant': '#55555C',
+        'on-secondary-fixed': '#FFFFFF',
+        'on-tertiary-fixed-variant': '#6B6B73',
+
+        'border-subtle': 'rgba(0, 0, 0, 0.07)',
+        'outline-variant': '#D4D4D8',
+        'outline': '#A1A1AA',
+
+        'status-success': '#16A34A',
+        'status-warning': '#D97706',
+        'status-error': '#DC2626',
+
+        'accent-insight-purple': '#7C3AED',
+        'accent-insight-blue': '#2563EB',
+        'accent-upi-blue': '#2563EB',
+        'accent-upi-purple': '#7C3AED',
+        'accent-upi-cyan': '#0891B2',
+
+        // Pastel badges and transaction icons
+        'pastel-blue': '#DCE8FF',
+        'pastel-yellow': '#FFF3BF',
+        'pastel-green': '#D9F7C8',
+        'pastel-red': '#FBD9D9',
+
+        'nav-surface': '#FFFFFF',
+        'primary-container': '#FFFFFF',
+        'primary': '#111113',
+        // Primary buttons: near-black pill with white text
+        'on-primary': '#FFFFFF',
+        'primary-fixed': '#111113',
+        'primary-fixed-dim': '#26262A',
+        'on-primary-fixed': '#FFFFFF',
+        'surface-tint': '#111113',
+        'secondary': '#55555C'
       },
       fontFamily: {
         sans: ['Inter', 'sans-serif'],
