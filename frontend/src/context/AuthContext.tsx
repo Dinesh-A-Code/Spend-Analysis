@@ -33,6 +33,9 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateProfile: (params: {
     name?: string;
+    phone?: string;
+    email?: string;
+    current_password?: string;
     monthly_income?: number;
     savings_target?: number;
   }) => Promise<void>;
@@ -171,6 +174,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const updateProfile = async (params: {
     name?: string;
+    phone?: string;
+    email?: string;
+    current_password?: string;
     monthly_income?: number;
     savings_target?: number;
   }): Promise<void> => {

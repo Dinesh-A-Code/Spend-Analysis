@@ -6,6 +6,7 @@ import { EmptyDashboard } from '../../components/dashboard/EmptyDashboard.js';
 import { PaymentSourceDrillDownSheet } from '../../components/dashboard/PaymentSourceDrillDownSheet.js';
 import { SpendingLineChart } from '../../components/dashboard/SpendingLineChart.js';
 import { Amount } from '../../components/common/Amount.js';
+import { ProfileButton } from '../../components/profile/ProfilePanel.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import type {
   Period,
@@ -40,7 +41,6 @@ export const DashboardPage: React.FC = () => {
   useCloseOnBack(periodMenuOpen, () => setPeriodMenuOpen(false));
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'there';
-  const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   const loadDashboardData = useCallback(async () => {
     if (!hasConnectedAccount || accounts.length === 0) {
@@ -186,7 +186,7 @@ export const DashboardPage: React.FC = () => {
         {/* Header panel: total for the period */}
         <section className="ui-panel mx-2 mt-2 px-4 pt-4 pb-7 text-center">
           <div className="flex justify-between items-center">
-            <span className="icon-btn w-12 h-12 text-body-lg font-semibold" aria-hidden="true">{initial}</span>
+            <ProfileButton className="icon-btn w-12 h-12 text-body-lg font-semibold cursor-pointer active:scale-95 transition-transform" />
             <button type="button" aria-label="Notifications" className="icon-btn w-12 h-12 active:scale-95 transition-transform cursor-pointer">
               <span className="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
             </button>

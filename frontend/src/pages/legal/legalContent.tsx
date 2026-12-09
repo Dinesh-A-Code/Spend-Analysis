@@ -72,7 +72,7 @@ export const PrivacyPolicyContent: React.FC = () => (
             a secure one-way hash, never as readable text.
           </>,
           <>
-            <B>Profile details you choose to add:</B> monthly income and savings target. The spending
+            <B>Profile details you choose to add:</B> mobile number, monthly income and savings target. The spending
             preferences you pick during setup are not sent to us or saved.
           </>,
           <>
@@ -183,8 +183,8 @@ export const PrivacyPolicyContent: React.FC = () => (
             anything held by your bank, UPI app or Account Aggregator.
           </>,
           <>
-            <B>Correct your details:</B> email us at {PUBLISHER.email}. Editing your profile after setup is
-            not available in the app yet.
+            <B>Correct your details:</B> tap your initial at the top of any screen, then Edit profile, to
+            change your name, mobile number, email, income and savings target.
           </>,
           <>
             <B>Delete your account</B> or <B>get a summary of your data:</B> email us at {PUBLISHER.email}.

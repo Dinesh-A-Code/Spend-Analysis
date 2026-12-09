@@ -2,6 +2,8 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  /** Indian mobile number as +91XXXXXXXXXX, or null when not given. */
+  phone?: string | null;
   monthly_income: number | null;
   savings_target: number | null;
   created_at: string;

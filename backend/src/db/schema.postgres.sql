@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     name TEXT NOT NULL,
+    phone TEXT,
     monthly_income NUMERIC(12, 2) DEFAULT 0.00,
     savings_target NUMERIC(12, 2) DEFAULT 0.00,
     created_at TIMESTAMPTZ DEFAULT now(),
@@ -58,6 +59,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 -- Upgrade databases created before the Account Aggregator columns existed:
 -- CREATE TABLE IF NOT EXISTS does not add columns to tables that already exist.
 -- Existing accounts are all mock/sandbox connections, hence the 'mock' default.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE connected_accounts ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT 'mock';
 ALTER TABLE transactions ADD COLUMN IF NOT EXISTS external_transaction_id TEXT;
 

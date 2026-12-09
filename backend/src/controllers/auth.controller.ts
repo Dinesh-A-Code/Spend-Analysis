@@ -88,18 +88,17 @@ export class AuthController {
   public static async updateProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userId = req.user!.userId;
-      const { name, monthly_income, savings_target } = req.body;
-      const updated = await AuthService.updateUserProfile(userId, { name, monthly_income, savings_target });
+      const { name, phone, email, current_password, monthly_income, savings_target } = req.body ?? {};
+      const updated = await AuthService.updateUserProfile(userId, {
+        name, phone, email, current_password, monthly_income, savings_target,
+      });
 
       res.status(200).json({
         success: true,
         data: { user: updated }
       });
     } catch (error) {
-      res.status(400).json({
-        success: false,
-        error: clientErrorMessage(error, 'Profile update failed.')
-      });
+      sendAuthError(res, error, 400, 'Profile update');
     }
   }
 }

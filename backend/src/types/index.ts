@@ -25,6 +25,7 @@ export interface User {
   email: string;
   password_hash: string;
   name: string;
+  phone?: string | null;
   monthly_income: number;
   savings_target: number;
   created_at: string;
@@ -35,6 +36,8 @@ export interface UserProfileResponse {
   id: number;
   email: string;
   name: string;
+  /** Indian mobile number as +91XXXXXXXXXX, or null when not given. */
+  phone: string | null;
   monthly_income: number;
   savings_target: number;
   created_at: string;

@@ -1,6 +1,6 @@
 import { db, initDatabase } from '../db/database.js';
 import { runSeed } from '../db/seed.js';
-import { AuthService } from '../services/auth.service.js';
+import { AuthService, normalizeIndianMobile } from '../services/auth.service.js';
 import { AccountService } from '../services/account.service.js';
 import { TransactionService } from '../services/transaction.service.js';
 import { CategorizationService } from '../services/categorization.service.js';
@@ -434,6 +434,64 @@ async function runTestSuite(): Promise<void> {
     assert(Number(after?.count) === Number(before?.count), 'Transaction count unchanged after re-sync', `${before?.count} → ${after?.count}`);
   } catch (err) {
     assert(false, 'Legacy de-duplication tests failed', (err as Error).message);
+  }
+
+  // -------------------------------------------------------------
+  // 12. PROFILE EDITING
+  // -------------------------------------------------------------
+  console.log('\n--- 12. Profile Editing ---');
+  const rejects = async (fn: () => Promise<unknown>, message: string): Promise<boolean> => {
+    try { await fn(); return false; } catch (e) { return (e as Error).message === message; }
+  };
+  try {
+    for (const input of ['9876543210', '09876543210', '+91 98765 43210', '91-98765-43210', ' +919876543210 ']) {
+      assert(normalizeIndianMobile(input) === '+919876543210', `Mobile "${input}" is normalised to +919876543210`);
+    }
+    assert(normalizeIndianMobile('') === null, 'Empty mobile clears the number');
+    const badMobile = 'Please enter a valid 10-digit mobile number.';
+    for (const input of ['12345', '5876543210', '98765432101', 'abc9876543210']) {
+      assert(await rejects(async () => normalizeIndianMobile(input), badMobile), `Mobile "${input}" is rejected`);
+    }
+
+    const stamp = Date.now();
+    const password = 'Str0ng!Pass1';
+    const profileUser = await AuthService.signup({ name: 'Profile Edit', email: `profile.${stamp}@example.com`, password });
+    const otherUser = await AuthService.signup({ name: 'Other Person', email: `other.${stamp}@example.com`, password });
+    const id = profileUser.user.id;
+    assert(profileUser.user.phone === null, 'New accounts have no mobile number');
+
+    const updated = await AuthService.updateUserProfile(id, { name: '  Priya Nair ', phone: '98765 43210', monthly_income: '85000', savings_target: 15000 });
+    assert(updated.name === 'Priya Nair' && updated.phone === '+919876543210' && updated.monthly_income === 85000 && updated.savings_target === 15000,
+      'Name, mobile, income and savings target are saved', JSON.stringify(updated));
+    assert((await AuthService.getUserProfile(id)).phone === '+919876543210', 'Saved mobile is returned by the profile');
+
+    const kept = await AuthService.updateUserProfile(id, { savings_target: 20000 });
+    assert(kept.name === 'Priya Nair' && kept.phone === '+919876543210' && kept.savings_target === 20000, 'Fields not sent are left unchanged');
+
+    assert(await rejects(() => AuthService.updateUserProfile(id, { name: '   ' }), 'Name is required.'), 'Blank name is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { monthly_income: 'abc' }), 'Monthly income must be a number of 0 or more.'), 'Non-numeric income is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { savings_target: -5 }), 'Savings target must be a number of 0 or more.'), 'Negative savings target is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { phone: '12345' }), badMobile), 'Invalid mobile is rejected on save');
+
+    const needPassword = 'Enter your current password to change your email.';
+    const newEmail = `priya.${stamp}@example.com`;
+    assert(await rejects(() => AuthService.updateUserProfile(id, { email: newEmail }), needPassword), 'Email change without password is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { email: newEmail, current_password: 'wrong-pass' }), needPassword), 'Email change with wrong password is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { email: otherUser.user.email, current_password: password }), 'An account with this email already exists.'), 'Email already used by another account is rejected');
+    assert(await rejects(() => AuthService.updateUserProfile(id, { email: 'not-an-email', current_password: password }), 'Please provide a valid email address.'), 'Malformed email is rejected');
+    const sameEmail = await AuthService.updateUserProfile(id, { email: profileUser.user.email.toUpperCase() });
+    assert(sameEmail.email === profileUser.user.email, 'Re-sending the current email needs no password');
+
+    const moved = await AuthService.updateUserProfile(id, { email: ` ${newEmail.toUpperCase()} `, current_password: password });
+    assert(moved.email === newEmail, 'Email changes with the correct password');
+    const relogin = await AuthService.login({ email: newEmail, password });
+    assert(relogin.user.id === id && relogin.user.phone === '+919876543210', 'User can log in with the new email; login returns the mobile');
+    assert(await rejects(() => AuthService.login({ email: profileUser.user.email, password }), 'Invalid email or password.'), 'Old email no longer logs in');
+
+    const cleared = await AuthService.updateUserProfile(id, { phone: '' });
+    assert(cleared.phone === null, 'Mobile number can be removed');
+  } catch (err) {
+    assert(false, 'Profile editing tests failed', (err as Error).message);
   }
 
   console.log('\n========================================');

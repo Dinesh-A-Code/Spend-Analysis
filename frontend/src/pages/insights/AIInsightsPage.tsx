@@ -1,19 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
 import type { AIInsight } from '../../types/index.js';
+import { ProfileButton } from '../../components/profile/ProfilePanel.js';
 
 type InsightFilter = 'All' | 'Patterns' | 'Recommendations' | 'Alerts';
 
 export const AIInsightsPage: React.FC = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [selectedFilter, setSelectedFilter] = useState<InsightFilter>('All');
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   const loadInsights = useCallback(async () => {
     try {
@@ -69,9 +67,7 @@ export const AIInsightsPage: React.FC = () => {
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-surface-container overflow-hidden border border-border-subtle flex items-center justify-center font-semibold text-text-primary">
-            {initial}
-          </div>
+          <ProfileButton />
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
               Spend Analysis

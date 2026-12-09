@@ -95,7 +95,7 @@ export class AuthService {
     `, [email, passwordHash, name, monthlyIncome, savingsTarget]);
 
     const newUser = await db.queryOne<UserProfileResponse>(`
-      SELECT id, email, name, monthly_income, savings_target, created_at
+      SELECT id, email, name, phone, monthly_income, savings_target, created_at
       FROM users WHERE email = $1
     `, [email]);
 
@@ -119,7 +119,7 @@ export class AuthService {
     }
 
     const user = await db.queryOne<User>(`
-      SELECT id, email, password_hash, name, monthly_income, savings_target, created_at, updated_at
+      SELECT id, email, password_hash, name, phone, monthly_income, savings_target, created_at, updated_at
       FROM users WHERE email = $1
     `, [email]);
 
@@ -138,6 +138,7 @@ export class AuthService {
       id: user.id,
       email: user.email,
       name: user.name,
+      phone: user.phone ?? null,
       monthly_income: Number(user.monthly_income),
       savings_target: Number(user.savings_target),
       created_at: user.created_at
@@ -148,7 +149,7 @@ export class AuthService {
 
   public static async getUserProfile(userId: number): Promise<UserProfileResponse> {
     const user = await db.queryOne<UserProfileResponse>(`
-      SELECT id, email, name, monthly_income, savings_target, created_at
+      SELECT id, email, name, phone, monthly_income, savings_target, created_at
       FROM users WHERE id = $1
     `, [userId]);
 
@@ -158,28 +159,92 @@ export class AuthService {
 
     return {
       ...user,
+      phone: user.phone ?? null,
       monthly_income: Number(user.monthly_income),
       savings_target: Number(user.savings_target),
     };
   }
 
+  /**
+   * Updates the fields that are present in `data`. Every field is validated;
+   * changing the email (the login name) also requires the current password.
+   */
   public static async updateUserProfile(userId: number, data: {
-    name?: string;
-    monthly_income?: number;
-    savings_target?: number;
+    name?: unknown;
+    phone?: unknown;
+    email?: unknown;
+    current_password?: unknown;
+    monthly_income?: unknown;
+    savings_target?: unknown;
   }): Promise<UserProfileResponse> {
     const current = await this.getUserProfile(userId);
 
-    const name = data.name !== undefined ? data.name.trim() : current.name;
-    const monthlyIncome = data.monthly_income !== undefined ? Number(data.monthly_income) : current.monthly_income;
-    const savingsTarget = data.savings_target !== undefined ? Number(data.savings_target) : current.savings_target;
+    let name = current.name;
+    if (data.name !== undefined) {
+      name = typeof data.name === 'string' ? data.name.trim() : '';
+      if (!name) throw new AuthValidationError('Name is required.');
+      if (name.length > 80) throw new AuthValidationError('Name must be 80 characters or fewer.');
+    }
+
+    let phone = current.phone;
+    if (data.phone !== undefined) {
+      phone = normalizeIndianMobile(data.phone);
+    }
+
+    const amount = (value: unknown, label: string, fallback: number): number => {
+      if (value === undefined) return fallback;
+      const n = typeof value === 'string' && value.trim() === '' ? 0 : Number(value);
+      if (!Number.isFinite(n) || n < 0 || n > 1_000_000_000) {
+        throw new AuthValidationError(`${label} must be a number of 0 or more.`);
+      }
+      return Math.round(n * 100) / 100;
+    };
+    const monthlyIncome = amount(data.monthly_income, 'Monthly income', current.monthly_income);
+    const savingsTarget = amount(data.savings_target, 'Savings target', current.savings_target);
+
+    let email = current.email;
+    if (data.email !== undefined) {
+      const requested = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requested)) {
+        throw new AuthValidationError('Please provide a valid email address.');
+      }
+      if (requested !== current.email) {
+        const row = await db.queryOne<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [userId]);
+        const password = typeof data.current_password === 'string' ? data.current_password : '';
+        if (!row || !password || !bcrypt.compareSync(password, row.password_hash)) {
+          throw new AuthValidationError('Enter your current password to change your email.');
+        }
+        const taken = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE email = $1 AND id <> $2', [requested, userId]);
+        if (taken) throw new AuthValidationError('An account with this email already exists.');
+        email = requested;
+      }
+    }
 
     await db.query(`
       UPDATE users
-      SET name = $1, monthly_income = $2, savings_target = $3, updated_at = CURRENT_TIMESTAMP
-      WHERE id = $4
-    `, [name, monthlyIncome, savingsTarget, userId]);
+      SET name = $1, phone = $2, email = $3, monthly_income = $4, savings_target = $5, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $6
+    `, [name, phone, email, monthlyIncome, savingsTarget, userId]);
 
     return this.getUserProfile(userId);
   }
 }
+
+/**
+ * Accepts an Indian mobile number in common forms (9876543210, 09876543210,
+ * +91 98765 43210, 91-98765-43210) and returns +919876543210. An empty value
+ * clears the number.
+ */
+export function normalizeIndianMobile(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string') throw new AuthValidationError('Please enter a valid 10-digit mobile number.');
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (!/^[+\d\s()-]+$/.test(trimmed)) throw new AuthValidationError('Please enter a valid 10-digit mobile number.');
+  let digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (!/^[6-9]\d{9}$/.test(digits)) throw new AuthValidationError('Please enter a valid 10-digit mobile number.');
+  return `+91${digits}`;
+}
+

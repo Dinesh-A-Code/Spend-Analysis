@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from '../navigation/BottomNav.js';
+import { ProfilePanelProvider } from '../profile/ProfilePanel.js';
 
 interface AppLayoutProps {
   children?: ReactNode;
@@ -9,6 +10,7 @@ interface AppLayoutProps {
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children, showNav = true }) => {
   return (
+    <ProfilePanelProvider>
     <div className="min-h-screen bg-background text-text-primary flex flex-col items-center justify-start overflow-x-hidden relative selection:bg-accent-insight-blue selection:text-white">
       {/* Centered responsive container */}
       <div className="w-full max-w-[600px] md:max-w-5xl flex flex-col flex-1 pb-nav">
@@ -16,6 +18,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, showNav = true }
       </div>
       {showNav && <BottomNav />}
     </div>
+    </ProfilePanelProvider>
   );
 };
 

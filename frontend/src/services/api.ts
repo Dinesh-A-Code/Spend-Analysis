@@ -139,6 +139,9 @@ class ApiService {
 
   public async updateProfile(params: {
     name?: string;
+    phone?: string;
+    email?: string;
+    current_password?: string;
     monthly_income?: number;
     savings_target?: number;
   }): Promise<{ user: User }> {

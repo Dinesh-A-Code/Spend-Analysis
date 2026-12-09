@@ -204,6 +204,12 @@ export async function initDatabase(): Promise<void> {
     // column already exists
   }
 
+  try {
+    db.exec("ALTER TABLE users ADD COLUMN phone TEXT;");
+  } catch {
+    // column already exists
+  }
+
   // Also created here because an older database can make the schema.sql batch
   // above stop early, skipping tables defined after the failing statement.
   db.exec('CREATE TABLE IF NOT EXISTS revoked_tokens (jti TEXT PRIMARY KEY, expires_at TEXT NOT NULL);');

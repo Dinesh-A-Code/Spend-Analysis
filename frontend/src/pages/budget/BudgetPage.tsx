@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/index.js';
+import { ProfileButton } from '../../components/profile/ProfilePanel.js';
 
 export const BudgetPage: React.FC = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [budgetOverview, setBudgetOverview] = useState<BudgetOverview | null>(null);
   const [insights, setInsights] = useState<AIInsight[]>([]);
@@ -16,7 +15,6 @@ export const BudgetPage: React.FC = () => {
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
 
   const loadBudgets = useCallback(async () => {
     try {
@@ -106,9 +104,7 @@ export const BudgetPage: React.FC = () => {
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-surface-container overflow-hidden border border-border-subtle flex items-center justify-center font-semibold text-text-primary">
-            {initial}
-          </div>
+          <ProfileButton />
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
               Spend Analysis
