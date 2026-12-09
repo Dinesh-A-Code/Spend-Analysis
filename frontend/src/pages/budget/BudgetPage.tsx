@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
+import { useCloseOnBack } from '../../services/backButton.js';
 import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/index.js';
 
 export const BudgetPage: React.FC = () => {
@@ -10,6 +11,7 @@ export const BudgetPage: React.FC = () => {
   const [budgetOverview, setBudgetOverview] = useState<BudgetOverview | null>(null);
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [editingCategory, setEditingCategory] = useState<BudgetStatusItem | null>(null);
+  useCloseOnBack(editingCategory !== null, () => setEditingCategory(null));
   const [newLimitInput, setNewLimitInput] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);

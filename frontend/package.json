@@ -11,6 +11,7 @@
     "test": "node --import tsx/esm --test src/tests/run_frontend_tests.ts"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.1",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { Transaction } from '../../types/index.js';
+import { useCloseOnBack } from '../../services/backButton.js';
 
 interface TransactionDetailSheetProps {
   isOpen: boolean;
@@ -19,6 +20,8 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   useEffect(() => {
     setNotice(null);
   }, [transaction?.id, isOpen]);
+
+  useCloseOnBack(isOpen && transaction !== null, onClose);
 
   if (!isOpen || !transaction) return null;
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PaymentSource, Period, Transaction } from '../../types/index.js';
+import { useCloseOnBack } from '../../services/backButton.js';
 
 interface PaymentSourceDrillDownSheetProps {
   isOpen: boolean;
@@ -20,6 +21,8 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
   totalPeriodSpend,
   transactions,
 }) => {
+  useCloseOnBack(isOpen && paymentSource !== null, onClose);
+
   if (!isOpen || !paymentSource) return null;
 
   // Filter debit transactions for this payment source

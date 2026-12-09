@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
+import { useCloseOnBack } from '../../services/backButton.js';
 import type { ConnectedAccount } from '../../types/index.js';
 
 type DesktopSection = 'all' | 'profile' | 'financial' | 'privacy' | 'security';
@@ -19,8 +20,10 @@ export const SettingsPage: React.FC = () => {
 
   // Modal states
   const [accountToRevoke, setAccountToRevoke] = useState<ConnectedAccount | null>(null);
+  useCloseOnBack(accountToRevoke !== null, () => setAccountToRevoke(null));
   const [isRevoking, setIsRevoking] = useState<boolean>(false);
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false);
+  useCloseOnBack(showDeleteModal, () => setShowDeleteModal(false));
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : 'U';
