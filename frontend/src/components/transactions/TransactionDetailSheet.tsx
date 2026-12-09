@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Transaction } from '../../types/index.js';
 
 interface TransactionDetailSheetProps {
@@ -12,7 +12,18 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   onClose,
   transaction,
 }) => {
+  // Split, Report and Options appear in the design reference but have no
+  // specified behaviour yet; tapping them explains that instead of doing nothing.
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNotice(null);
+  }, [transaction?.id, isOpen]);
+
   if (!isOpen || !transaction) return null;
+
+  const showUnavailable = (action: string) =>
+    setNotice(`${action} isn't available in this demo yet.`);
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -63,6 +74,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           <button
             type="button"
             aria-label="Options"
+            onClick={() => showUnavailable('More options')}
             className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-lg">more_vert</span>
@@ -125,7 +137,9 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
                 {transaction.payment_source}
               </p>
               <p className="text-metadata text-metadata text-text-secondary">
-                {transaction.account_masked || 'Mock Bank Account'}
+                {[transaction.institution_name, transaction.account_number_masked ?? transaction.account_masked]
+                  .filter(Boolean)
+                  .join(' • ') || 'Account unavailable'}
               </p>
             </div>
           </div>
@@ -144,10 +158,21 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           </div>
         </div>
 
+        {notice && (
+          <p
+            role="status"
+            className="mb-3 px-3.5 py-2.5 rounded-lg bg-surface-container border border-border-subtle text-body-sm text-text-secondary flex items-center gap-2"
+          >
+            <span className="material-symbols-outlined text-base shrink-0">info</span>
+            {notice}
+          </p>
+        )}
+
         {/* Action Buttons */}
         <div className="flex gap-3 pb-4">
           <button
             type="button"
+            onClick={() => showUnavailable('Splitting a transaction')}
             className="flex-1 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high text-text-primary font-body-sm font-medium border border-border-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">receipt_long</span>
@@ -155,6 +180,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => showUnavailable('Reporting a transaction')}
             className="flex-1 py-3 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high text-text-secondary hover:text-text-primary font-body-sm font-medium border border-border-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-base">flag</span>

@@ -48,6 +48,9 @@ export interface Transaction {
   created_at: string;
   account_name?: string;
   account_masked?: string;
+  /** Joined from connected_accounts by the transactions API. */
+  institution_name?: string | null;
+  account_number_masked?: string | null;
 }
 
 export interface AuthResponse {

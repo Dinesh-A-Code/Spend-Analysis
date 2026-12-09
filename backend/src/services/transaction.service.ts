@@ -131,7 +131,9 @@ export class TransactionService {
 
     // Paginated list
     let listQuery = `
-      SELECT id, account_id, user_id, transaction_date, description, amount, type, merchant, payment_source, category, external_transaction_id, created_at
+      SELECT id, account_id, user_id, transaction_date, description, amount, type, merchant, payment_source, category, external_transaction_id, created_at,
+             (SELECT a.institution_name FROM connected_accounts a WHERE a.id = transactions.account_id) AS institution_name,
+             (SELECT a.account_number_masked FROM connected_accounts a WHERE a.id = transactions.account_id) AS account_number_masked
       FROM transactions
       WHERE ${whereClause}
       ORDER BY transaction_date DESC, id DESC

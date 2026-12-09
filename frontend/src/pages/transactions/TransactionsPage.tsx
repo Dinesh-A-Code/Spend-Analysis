@@ -249,7 +249,7 @@ export const TransactionsPage: React.FC = () => {
           <div className="flex justify-between items-center text-label-bold font-label-bold uppercase tracking-wider text-text-secondary">
             <span>{periodLabel}</span>
             <span>
-              {filteredTransactions.length} transactions • ₹{totalSpent.toLocaleString('en-IN')} spent
+              {filteredTransactions.length} {filteredTransactions.length === 1 ? 'transaction' : 'transactions'} • ₹{totalSpent.toLocaleString('en-IN')} spent
             </span>
           </div>
 
