@@ -57,6 +57,8 @@ export const DashboardPage: React.FC = () => {
 
       setAnalyticsData(upiResponse);
       setInsights(insightsResponse.insights.filter((i) => !i.is_dismissed));
+      // Warm the other main screens so switching tabs is instant
+      api.prefetchMainScreens('2026-08-31');
     } catch {
       // Graceful fallback
     } finally {

@@ -50,7 +50,66 @@ class ApiService {
     return this.token;
   }
 
-  private async request<T>(
+  /*
+   * Short-lived memory of GET responses, so moving between screens shows data
+   * instantly instead of a loading spinner. A remembered answer is used for up
+   * to 5 minutes and refreshed quietly in the background once it is 20 seconds
+   * old. Any change (POST/PUT/DELETE) or logout clears everything.
+   */
+  private cache = new Map<string, { at: number; data: unknown }>();
+  private inflight = new Map<string, Promise<unknown>>();
+  private static readonly CACHE_MAX_AGE_MS = 5 * 60_000;
+  private static readonly CACHE_REFRESH_AFTER_MS = 20_000;
+
+  public clearCache(): void {
+    this.cache.clear();
+    this.inflight.clear();
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const method = (options.method || 'GET').toUpperCase();
+    // Session checks always go to the server
+    if (method !== 'GET' || endpoint === '/auth/me') {
+      const result = await this.send<T>(endpoint, options);
+      if (method !== 'GET') this.clearCache();
+      return result;
+    }
+
+    const key = `${this.getToken() ?? ''} ${endpoint}`;
+    const fetchFresh = (): Promise<T> => {
+      const pending = this.inflight.get(key);
+      if (pending) return pending as Promise<T>;
+      const promise = this.send<T>(endpoint, options)
+        .then((data) => {
+          this.cache.set(key, { at: Date.now(), data });
+          return data;
+        })
+        .finally(() => this.inflight.delete(key));
+      this.inflight.set(key, promise);
+      return promise;
+    };
+
+    const cached = this.cache.get(key);
+    const age = cached ? Date.now() - cached.at : Infinity;
+    if (cached && age < ApiService.CACHE_MAX_AGE_MS) {
+      if (age > ApiService.CACHE_REFRESH_AFTER_MS) void fetchFresh().catch(() => {});
+      return cached.data as T;
+    }
+    return fetchFresh();
+  }
+
+  /** Loads the main screens' data in the background so opening them is instant. */
+  public prefetchMainScreens(date: string): void {
+    const warm = (p: Promise<unknown>) => void p.catch(() => {});
+    warm(this.getUPIAnalysis('monthly', date));
+    warm(this.getTrends());
+    warm(this.getInsights());
+    warm(this.getTransactions({ period: 'monthly', date }));
+    warm(this.getBudgets(date));
+    warm(this.getAccounts());
+  }
+
+  private async send<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
@@ -128,6 +187,7 @@ class ApiService {
       // Proceed with local logout regardless of network error
     } finally {
       this.setToken(null);
+      this.clearCache();
     }
   }
 
