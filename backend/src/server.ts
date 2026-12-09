@@ -8,7 +8,8 @@ import { errorHandler } from './middleware/error.middleware.js';
 dotenv.config();
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
+// 5001 rather than 5000: macOS AirPlay Receiver listens on :5000 and answers 403.
+const PORT = Number(process.env.PORT) || 5001;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
 // CORS Configuration (Scoped to local dev, configured FRONTEND_URL, and Android Capacitor webview origins)
@@ -60,10 +61,13 @@ app.get('/api/health', async (req: Request, res: Response): Promise<void> => {
       }
     });
   } catch (error) {
-    res.status(500).json({
+    // Log the real cause server-side only: raw driver errors can include the
+    // database host, user or project ref, which must not reach clients.
+    console.error('[Health] Database check failed:', error);
+    res.status(503).json({
       success: false,
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Database error'
+      error: 'Database unavailable'
     });
   }
 });
