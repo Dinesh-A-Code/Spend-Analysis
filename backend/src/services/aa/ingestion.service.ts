@@ -29,7 +29,9 @@ export class AAIngestionService {
 
       // 2. Duplicate Detection:
       // Priority A: Check by stable external_transaction_id if available
-      // Priority B: Content-based fallback when external_transaction_id is absent
+      // Priority B: Content-based match against rows without an external ID, used when
+      //   the incoming row has no ID, or has one but matches nothing (rows saved before
+      //   external IDs existed have none, and must not be imported a second time)
       let existing: { id: number } | undefined;
 
       if (tx.external_transaction_id && tx.external_transaction_id.trim().length > 0) {
@@ -42,7 +44,9 @@ export class AAIngestionService {
           accountMeta.userId,
           tx.external_transaction_id.trim()
         ]);
-      } else {
+      }
+
+      if (!existing) {
         existing = await db.queryOne<{ id: number }>(`
           SELECT id FROM transactions
           WHERE user_id = $1
