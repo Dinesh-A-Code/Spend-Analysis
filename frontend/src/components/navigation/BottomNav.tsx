@@ -37,25 +37,23 @@ export const BottomNav: React.FC = () => {
       aria-label="Main Navigation"
       className="fixed bottom-6 left-0 right-0 z-50 flex justify-center items-center px-4 pointer-events-none"
     >
-      <div className="pointer-events-auto w-full max-w-[390px] md:max-w-md rounded-[2rem] bg-nav-surface/95 backdrop-blur-xl shadow-2xl shadow-black/30 border border-white/20 flex justify-around items-center px-2.5 py-2">
+      <div className="pointer-events-auto rounded-full bg-[#151517]/90 backdrop-blur-xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_40px_rgba(0,0,0,0.6)] flex items-center gap-2 p-2">
         {NAV_ITEMS.map((item) => {
           const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => navigate(item.path)}
               aria-label={item.label}
-              className={`flex flex-col items-center justify-center transition-all duration-200 relative cursor-pointer ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
                 isActive
-                  ? 'bg-background text-text-primary rounded-full px-5 py-2 shadow-md border border-border-subtle'
-                  : 'text-on-tertiary-fixed-variant hover:text-text-primary px-3 py-2'
+                  ? 'bg-[#F5F5F5] text-[#0E0E10] shadow-[0_4px_14px_rgba(0,0,0,0.5)]'
+                  : 'bg-gradient-to-b from-white/[0.09] to-white/[0.02] border border-white/[0.06] text-[#E4E4E7] hover:from-white/[0.14]'
               }`}
             >
-              <span
-                className={`material-symbols-outlined text-[22px] transition-transform ${
-                  isActive ? 'icon-filled text-text-primary scale-105' : 'text-neutral-500'
-                }`}
-              >
+              <span className={`material-symbols-outlined text-[22px] ${isActive ? 'icon-filled' : ''}`} aria-hidden="true">
                 {item.icon}
               </span>
             </button>

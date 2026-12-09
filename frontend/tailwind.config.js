@@ -8,16 +8,17 @@ export default {
   theme: {
     extend: {
       colors: {
-        'background': '#121318',
-        'surface': '#121318',
-        'surface-container': '#1e1f24',
-        'surface-container-low': '#1a1b20',
-        'surface-container-high': '#292a2f',
-        'surface-container-highest': '#34343a',
-        'surface-container-lowest': '#0d0e13',
-        'surface-bright': '#38393e',
-        'surface-dim': '#121318',
-        'surface-variant': '#34343a',
+        // Neutral near-black "glass" palette (UI refresh, Dec 2026)
+        'background': '#0E0E10',
+        'surface': '#0E0E10',
+        'surface-container': '#19191C',
+        'surface-container-low': '#141416',
+        'surface-container-high': '#222225',
+        'surface-container-highest': '#2B2B2F',
+        'surface-container-lowest': '#09090A',
+        'surface-bright': '#333337',
+        'surface-dim': '#0E0E10',
+        'surface-variant': '#2B2B2F',
 
         'text-primary': '#F5F5F5',
         'text-secondary': '#A1A1AA',
@@ -29,7 +30,7 @@ export default {
         'on-secondary-fixed': '#1a1b21',
         'on-tertiary-fixed-variant': '#45464f',
         
-        'border-subtle': 'rgba(255, 255, 255, 0.06)',
+        'border-subtle': 'rgba(255, 255, 255, 0.08)',
         'outline-variant': '#46464b',
         'outline': '#919095',
 
@@ -44,7 +45,7 @@ export default {
         'accent-upi-cyan': '#06B6D4',
         
         'nav-surface': '#F9F9F9',
-        'primary-container': '#1c1d23',
+        'primary-container': '#161618',
         'primary': '#c7c6ce',
         // Primary button tokens from the Stitch design references. Without these,
         // bg-primary-fixed / text-on-primary(-fixed) classes compile to nothing and

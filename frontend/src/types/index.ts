@@ -108,6 +108,8 @@ export interface BudgetOverview {
 
 export interface UPISpendingAnalysisResponse {
   period: Period;
+  /** The anchor date the period was calculated for. */
+  date: string;
   startDate: string;
   endDate: string;
   total_spending: number;

@@ -258,6 +258,11 @@ async function runTestSuite(): Promise<void> {
                 upiDaily.upi_source_breakdown['Unknown/Other'];
     assert(sum === 1240, `Reconciled Integrity: 520 + 430 + 290 + 0 = ${sum} === 1240`);
 
+    // Period bounds are returned so the dashboard can label and chart the period
+    assert(upiDaily.startDate === '2026-08-31' && upiDaily.endDate === '2026-08-31', `Daily period bounds: ${upiDaily.startDate} – ${upiDaily.endDate}`);
+    const upiMonthly = await AnalyticsService.getUPIAnalysis(1, 'monthly', '2026-08-31');
+    assert(upiMonthly.startDate === '2026-08-01' && upiMonthly.endDate === '2026-08-31', `Monthly period bounds: ${upiMonthly.startDate} – ${upiMonthly.endDate}`);
+
     // Test Monthly Summary
     const monthlySummary = await AnalyticsService.getSummary(1, 'monthly', '2026-08-31');
     assert(monthlySummary.total_income === 45000, `AnalyticsService Monthly Income: ₹${monthlySummary.total_income} (Expected: ₹45,000)`);

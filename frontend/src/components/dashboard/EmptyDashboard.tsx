@@ -22,7 +22,7 @@ export const EmptyDashboard: React.FC = () => {
   return (
     <div className="flex flex-col flex-1 w-full">
       {/* HEADER */}
-      <header className="px-margin-mobile pt-8 pb-4 flex justify-between items-start sticky top-0 bg-[#18191F]/90 backdrop-blur-sm z-40 border-b border-border-subtle">
+      <header className="px-margin-mobile pt-8 pb-4 flex justify-between items-start sticky top-0 bg-background/90 backdrop-blur-sm z-40 border-b border-border-subtle">
         <div>
           <h1 className="font-headline-lg text-headline-lg font-bold text-text-primary tracking-tight">
             Hello, {firstName}
@@ -31,7 +31,7 @@ export const EmptyDashboard: React.FC = () => {
             Let's get your spending organized.
           </p>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#202126] border border-border-subtle">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container border border-border-subtle">
           <span className="w-2 h-2 rounded-full bg-outline-variant" />
           <span className="font-metadata text-metadata text-text-secondary">
             No account connected
@@ -43,7 +43,7 @@ export const EmptyDashboard: React.FC = () => {
       <main className="flex-1 px-margin-mobile flex flex-col gap-6 mt-4">
         {/* EMPTY STATE SECTION */}
         {deferred ? (
-          <section className="flex items-center justify-between gap-4 p-4 bg-[#202126] rounded-2xl border border-border-subtle shadow-sm">
+          <section className="flex items-center justify-between gap-4 p-4 bg-surface-container rounded-2xl border border-border-subtle shadow-sm">
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="material-symbols-outlined text-2xl text-text-secondary icon-filled shrink-0"
@@ -64,8 +64,8 @@ export const EmptyDashboard: React.FC = () => {
             </button>
           </section>
         ) : (
-          <section className="flex flex-col items-center justify-center py-9 bg-[#202126] rounded-3xl border border-border-subtle text-center px-6 shadow-sm">
-            <div className="w-20 h-20 rounded-full bg-[#292A30] border border-border-subtle flex items-center justify-center mb-5 shadow-inner">
+          <section className="flex flex-col items-center justify-center py-9 bg-surface-container rounded-3xl border border-border-subtle text-center px-6 shadow-sm">
+            <div className="w-20 h-20 rounded-full bg-surface-container-high border border-border-subtle flex items-center justify-center mb-5 shadow-inner">
               <span
                 className="material-symbols-outlined text-4xl text-text-secondary icon-filled"
                 aria-hidden="true"
@@ -104,8 +104,8 @@ export const EmptyDashboard: React.FC = () => {
           </h3>
           <div className="flex flex-col gap-3">
             {/* Preview Item 1 */}
-            <div className="flex items-center gap-4 bg-[#292A30] p-4 rounded-2xl border border-border-subtle">
-              <div className="w-10 h-10 rounded-full bg-[#202126] flex items-center justify-center border border-border-subtle text-text-secondary">
+            <div className="flex items-center gap-4 bg-surface-container-high p-4 rounded-2xl border border-border-subtle">
+              <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center border border-border-subtle text-text-secondary">
                 <span className="material-symbols-outlined icon-filled">pie_chart</span>
               </div>
               <div>
@@ -119,8 +119,8 @@ export const EmptyDashboard: React.FC = () => {
             </div>
 
             {/* Preview Item 2 */}
-            <div className="flex items-center gap-4 bg-[#292A30] p-4 rounded-2xl border border-border-subtle">
-              <div className="w-10 h-10 rounded-full bg-[#202126] flex items-center justify-center border border-border-subtle text-text-secondary">
+            <div className="flex items-center gap-4 bg-surface-container-high p-4 rounded-2xl border border-border-subtle">
+              <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center border border-border-subtle text-text-secondary">
                 <span className="material-symbols-outlined icon-filled">track_changes</span>
               </div>
               <div>
@@ -134,8 +134,8 @@ export const EmptyDashboard: React.FC = () => {
             </div>
 
             {/* Preview Item 3 */}
-            <div className="flex items-center gap-4 bg-[#292A30] p-4 rounded-2xl border border-border-subtle">
-              <div className="w-10 h-10 rounded-full bg-[#202126] flex items-center justify-center border border-border-subtle text-text-secondary">
+            <div className="flex items-center gap-4 bg-surface-container-high p-4 rounded-2xl border border-border-subtle">
+              <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center border border-border-subtle text-text-secondary">
                 <span className="material-symbols-outlined icon-filled">auto_awesome</span>
               </div>
               <div>

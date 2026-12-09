@@ -66,7 +66,7 @@ export const ConnectAccountPage: React.FC = () => {
         </section>
 
         {/* Trust Card */}
-        <section className="bg-[#202126] rounded-xl p-5 border border-border-subtle flex flex-col gap-3 relative overflow-hidden shadow-sm">
+        <section className="bg-surface-container rounded-xl p-5 border border-border-subtle flex flex-col gap-3 relative overflow-hidden shadow-sm">
           <div className="absolute -right-4 -top-4 w-24 h-24 bg-accent-insight-purple/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-start gap-4 z-10">
             <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center shrink-0 border border-border-subtle">
@@ -107,8 +107,8 @@ export const ConnectAccountPage: React.FC = () => {
                   onClick={() => handleSelectInstitution(inst.name)}
                   className={`border rounded-xl p-4 flex items-center justify-between transition-all group text-left w-full focus:outline-none cursor-pointer relative overflow-hidden ${
                     isSelected
-                      ? 'bg-[#292A30] border-accent-insight-blue/50 ring-1 ring-accent-insight-blue shadow-[0_0_15px_rgba(59,130,246,0.15)]'
-                      : 'bg-[#292A30] border-border-subtle hover:bg-surface-container-highest'
+                      ? 'bg-surface-container-high border-accent-insight-blue/50 ring-1 ring-accent-insight-blue shadow-[0_0_15px_rgba(59,130,246,0.15)]'
+                      : 'bg-surface-container-high border-border-subtle hover:bg-surface-container-highest'
                   }`}
                 >
                   {isSelected && (

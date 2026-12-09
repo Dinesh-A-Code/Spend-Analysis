@@ -23,6 +23,8 @@ export interface AnalyticsSummary {
 export interface UPISpendingAnalysisResponse {
   period: Period;
   date: string;
+  startDate: string;
+  endDate: string;
   total_spending: number;
   upi_source_breakdown: Record<PaymentSource, number>;
   category_breakdown: Record<string, number>;
@@ -245,6 +247,8 @@ export class AnalyticsService {
     return {
       period,
       date: anchorDate,
+      startDate,
+      endDate,
       total_spending: totalSpending,
       upi_source_breakdown: upiSourceBreakdown,
       category_breakdown: categoryBreakdown,

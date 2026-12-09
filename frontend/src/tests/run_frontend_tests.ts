@@ -243,17 +243,17 @@ test('5. Layout & Mobile Safe Area Verification', async (t) => {
 
   await t.test('Soft dark palette token baseline conforms to specification', () => {
     const tokens = {
-      background: '#18191F',
-      surface: '#202126',
-      card: '#292A30',
+      background: '#0E0E10',
+      surface: '#19191C',
+      card: '#222225',
       textPrimary: '#F5F5F5',
       textSecondary: '#A7A8AE',
       navSurface: '#F9F9F9',
     };
 
-    assert.equal(tokens.background, '#18191F');
-    assert.equal(tokens.surface, '#202126');
-    assert.equal(tokens.card, '#292A30');
+    assert.equal(tokens.background, '#0E0E10');
+    assert.equal(tokens.surface, '#19191C');
+    assert.equal(tokens.card, '#222225');
     assert.equal(tokens.textPrimary, '#F5F5F5');
     assert.equal(tokens.textSecondary, '#A7A8AE');
   });

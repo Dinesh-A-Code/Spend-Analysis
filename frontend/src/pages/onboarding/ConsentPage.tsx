@@ -74,9 +74,9 @@ export const ConsentPage: React.FC = () => {
         </section>
 
         {/* Selected Institution Card */}
-        <div className="bg-[#202126] rounded-xl p-4 border border-border-subtle flex items-center justify-between">
+        <div className="bg-surface-container rounded-xl p-4 border border-border-subtle flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-[#292A30] flex items-center justify-center shrink-0 border border-border-subtle">
+            <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center shrink-0 border border-border-subtle">
               <span className="material-symbols-outlined text-text-primary text-xl">
                 account_balance
               </span>
@@ -90,7 +90,7 @@ export const ConsentPage: React.FC = () => {
               </span>
             </div>
           </div>
-          <span className="bg-[#292A30] text-secondary font-metadata text-metadata px-2.5 py-1 rounded border border-border-subtle">
+          <span className="bg-surface-container-high text-secondary font-metadata text-metadata px-2.5 py-1 rounded border border-border-subtle">
             Demo / Sandbox
           </span>
         </div>
@@ -98,7 +98,7 @@ export const ConsentPage: React.FC = () => {
         {/* Consent Details Section */}
         <section className="flex flex-col gap-4">
           {/* What you'll allow */}
-          <div className="bg-[#202126] rounded-xl p-5 border border-border-subtle flex flex-col gap-4 shadow-sm">
+          <div className="bg-surface-container rounded-xl p-5 border border-border-subtle flex flex-col gap-4 shadow-sm">
             <h3 className="font-body-lg text-body-lg text-text-primary font-semibold flex items-center gap-2">
               <span className="material-symbols-outlined text-accent-insight-blue text-sm">
                 data_check
@@ -126,7 +126,7 @@ export const ConsentPage: React.FC = () => {
           </div>
 
           {/* Why we need this */}
-          <div className="bg-[#202126] rounded-xl p-5 border border-border-subtle flex flex-col gap-3 shadow-sm">
+          <div className="bg-surface-container rounded-xl p-5 border border-border-subtle flex flex-col gap-3 shadow-sm">
             <h3 className="font-body-lg text-body-lg text-text-primary font-semibold flex items-center gap-2">
               <span className="material-symbols-outlined text-accent-insight-purple text-sm">
                 lightbulb
@@ -139,7 +139,7 @@ export const ConsentPage: React.FC = () => {
           </div>
 
           {/* Access control */}
-          <div className="bg-[#202126] rounded-xl p-5 border border-border-subtle flex flex-col gap-4 shadow-sm">
+          <div className="bg-surface-container rounded-xl p-5 border border-border-subtle flex flex-col gap-4 shadow-sm">
             <h3 className="font-body-lg text-body-lg text-text-primary font-semibold flex items-center gap-2">
               <span className="material-symbols-outlined text-text-primary text-sm">tune</span>
               <span>Access control</span>
@@ -167,7 +167,7 @@ export const ConsentPage: React.FC = () => {
         </section>
 
         {/* Control Card */}
-        <section className="bg-[#202126] rounded-xl p-5 border border-border-subtle flex flex-col gap-3 mb-2">
+        <section className="bg-surface-container rounded-xl p-5 border border-border-subtle flex flex-col gap-3 mb-2">
           <h3 className="font-body-lg text-body-lg text-text-primary font-semibold flex items-center gap-2">
             <span className="material-symbols-outlined text-status-success text-sm">
               verified_user

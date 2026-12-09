@@ -112,7 +112,7 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email"
                   required
-                  className="w-full h-12 pl-12 pr-4 rounded-lg bg-[#292A30] border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
+                  className="w-full h-12 pl-12 pr-4 rounded-lg bg-surface-container-high border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
                 />
               </div>
             </div>
@@ -136,7 +136,7 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   required
-                  className="w-full h-12 pl-12 pr-12 rounded-lg bg-[#292A30] border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
+                  className="w-full h-12 pl-12 pr-12 rounded-lg bg-surface-container-high border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
                 />
                 <button
                   type="button"

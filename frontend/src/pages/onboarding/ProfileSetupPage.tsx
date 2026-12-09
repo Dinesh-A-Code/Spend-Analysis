@@ -73,7 +73,7 @@ export const ProfileSetupPage: React.FC = () => {
   };
 
   return (
-    <div className="text-text-primary min-h-screen flex flex-col items-center justify-start py-8 px-4 bg-[#18191F] selection:bg-accent-insight-purple selection:text-white">
+    <div className="text-text-primary min-h-screen flex flex-col items-center justify-start py-8 px-4 bg-background selection:bg-accent-insight-purple selection:text-white">
       {/* Mobile Container */}
       <main className="w-full max-w-md mx-auto flex flex-col min-h-[750px] relative pb-12">
         {/* Header Section */}
@@ -110,7 +110,7 @@ export const ProfileSetupPage: React.FC = () => {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Enter your full name"
-                className="w-full bg-[#292A30] border border-border-subtle rounded-lg px-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
+                className="w-full bg-surface-container-high border border-border-subtle rounded-lg px-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
               />
             </div>
           </div>
@@ -124,7 +124,7 @@ export const ProfileSetupPage: React.FC = () => {
               >
                 Monthly income
               </label>
-              <span className="font-metadata text-metadata text-text-secondary/70 bg-[#292A30] px-2 py-0.5 rounded-full border border-border-subtle">
+              <span className="font-metadata text-metadata text-text-secondary/70 bg-surface-container-high px-2 py-0.5 rounded-full border border-border-subtle">
                 Optional
               </span>
             </div>
@@ -136,7 +136,7 @@ export const ProfileSetupPage: React.FC = () => {
                 value={monthlyIncome}
                 onChange={(e) => setMonthlyIncome(e.target.value)}
                 placeholder="Enter your monthly income"
-                className="w-full bg-[#292A30] border border-border-subtle rounded-lg pl-8 pr-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
+                className="w-full bg-surface-container-high border border-border-subtle rounded-lg pl-8 pr-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
               />
             </div>
           </div>
@@ -150,7 +150,7 @@ export const ProfileSetupPage: React.FC = () => {
               >
                 Monthly savings target
               </label>
-              <span className="font-metadata text-metadata text-text-secondary/70 bg-[#292A30] px-2 py-0.5 rounded-full border border-border-subtle">
+              <span className="font-metadata text-metadata text-text-secondary/70 bg-surface-container-high px-2 py-0.5 rounded-full border border-border-subtle">
                 Optional
               </span>
             </div>
@@ -162,7 +162,7 @@ export const ProfileSetupPage: React.FC = () => {
                 value={savingsTarget}
                 onChange={(e) => setSavingsTarget(e.target.value)}
                 placeholder="Set your savings target"
-                className="w-full bg-[#292A30] border border-border-subtle rounded-lg pl-8 pr-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
+                className="w-full bg-surface-container-high border border-border-subtle rounded-lg pl-8 pr-4 py-3 font-body-lg text-body-lg text-text-primary focus:outline-none focus:border-accent-insight-purple focus:ring-1 focus:ring-accent-insight-purple transition-colors placeholder:text-text-secondary/50"
               />
             </div>
           </div>
@@ -172,7 +172,7 @@ export const ProfileSetupPage: React.FC = () => {
             <label className="font-label-bold text-label-bold text-text-secondary uppercase tracking-wider">
               Currency
             </label>
-            <div className="w-full bg-[#202126] border border-border-subtle rounded-lg px-4 py-3 flex items-center justify-between cursor-default">
+            <div className="w-full bg-surface-container border border-border-subtle rounded-lg px-4 py-3 flex items-center justify-between cursor-default">
               <span className="font-body-lg text-body-lg text-text-primary">₹ INR</span>
               <span className="material-symbols-outlined text-text-secondary">keyboard_arrow_down</span>
             </div>
@@ -193,8 +193,8 @@ export const ProfileSetupPage: React.FC = () => {
                     onClick={() => togglePreference(pref)}
                     className={`px-4 py-2 rounded-full font-body-sm text-body-sm flex items-center gap-2 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#292A30] border border-accent-insight-purple text-accent-insight-purple'
-                        : 'bg-[#202126] border border-border-subtle text-text-secondary hover:bg-[#292A30]'
+                        ? 'bg-surface-container-high border border-accent-insight-purple text-accent-insight-purple'
+                        : 'bg-surface-container border border-border-subtle text-text-secondary hover:bg-surface-container-high'
                     }`}
                   >
                     {isSelected && (
