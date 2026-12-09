@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS transactions (
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- Upgrade databases created before the Account Aggregator columns existed:
+-- CREATE TABLE IF NOT EXISTS does not add columns to tables that already exist.
+-- Existing accounts are all mock/sandbox connections, hence the 'mock' default.
+ALTER TABLE connected_accounts ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT 'mock';
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS external_transaction_id TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_transactions_user_date
     ON transactions (user_id, transaction_date);
 CREATE INDEX IF NOT EXISTS idx_transactions_user_external_id
