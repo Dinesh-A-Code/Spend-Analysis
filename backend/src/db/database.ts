@@ -129,29 +129,40 @@ export async function queryAll<T extends pg.QueryResultRow = any>(text: string, 
 /**
  * Initializes database schema if needed.
  */
+/** Reads a schema file from src/db, wherever the process was started from. */
+function readSchemaFile(fileName: string): string | null {
+  const candidates = [
+    path.join(__dirname, fileName),
+    path.join(backendRoot, 'src/db', fileName),
+    path.join(backendRoot, 'dist/db', fileName),
+    path.resolve(process.cwd(), 'src/db', fileName),
+    path.resolve(process.cwd(), 'backend/src/db', fileName)
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return fs.readFileSync(candidate, 'utf-8');
+    }
+  }
+  return null;
+}
+
 export async function initDatabase(): Promise<void> {
   if (pool) {
-    // In PostgreSQL / Supabase, schema is maintained via DDL migrations.
+    // PostgreSQL / Supabase: apply the idempotent schema (CREATE ... IF NOT
+    // EXISTS only), so a new empty Supabase project is ready on first start
+    // and an existing database is left untouched.
+    const pgSchema = readSchemaFile('schema.postgres.sql');
+    if (!pgSchema) {
+      console.warn('[Database] schema.postgres.sql not found; skipping PostgreSQL schema init.');
+      return;
+    }
+    await pool.query(pgSchema);
     return;
   }
 
   // SQLite fallback DDL init
   const db = getSqliteInstance();
-  const candidates = [
-    path.join(__dirname, 'schema.sql'),
-    path.join(backendRoot, 'src/db/schema.sql'),
-    path.join(backendRoot, 'dist/db/schema.sql'),
-    path.resolve(process.cwd(), 'src/db/schema.sql'),
-    path.resolve(process.cwd(), 'backend/src/db/schema.sql')
-  ];
-
-  let schemaSql: string | null = null;
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      schemaSql = fs.readFileSync(candidate, 'utf-8');
-      break;
-    }
-  }
+  const schemaSql = readSchemaFile('schema.sql');
 
   if (schemaSql) {
     try {
