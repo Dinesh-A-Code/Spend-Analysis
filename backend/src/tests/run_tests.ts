@@ -8,6 +8,10 @@ import { AnalyticsService } from '../services/analytics.service.js';
 import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
+import { clientErrorMessage } from '../utils/errors.js';
+import jwt from 'jsonwebtoken';
+import { type Response } from 'express';
+import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 
 let passed = 0;
 let failed = 0;
@@ -357,6 +361,75 @@ async function runTestSuite(): Promise<void> {
   assert(isValidPeriod('daily') && isValidPeriod('weekly') && isValidPeriod('monthly'), 'isValidPeriod accepts daily/weekly/monthly');
   assert(!isValidPeriod('bogus') && !isValidPeriod('all'), 'isValidPeriod rejects unknown periods and "all" by default');
   assert(isValidPeriod('all', true), 'isValidPeriod accepts "all" when allowed');
+
+  // -------------------------------------------------------------
+  // 9. CLIENT-FACING ERROR MESSAGES
+  // -------------------------------------------------------------
+  console.log('\n--- 9. Client-Facing Error Messages ---');
+  const originalConsoleError = console.error;
+  console.error = () => {}; // the helper logs internal errors; keep test output clean
+  try {
+    assert(
+      clientErrorMessage(new Error('Cannot synchronize: Consent for this account has been revoked.'), 'Failed.') ===
+        'Cannot synchronize: Consent for this account has been revoked.',
+      'clientErrorMessage passes through intended service messages'
+    );
+    const pgError = Object.assign(new Error('column "provider_id" of relation "connected_accounts" does not exist'), { code: '42703' });
+    assert(clientErrorMessage(pgError, 'Failed to connect.') === 'Failed to connect.', 'clientErrorMessage hides database errors (have a code)');
+    const netError = Object.assign(new Error('connect ECONNREFUSED 10.0.0.5:5432'), { code: 'ECONNREFUSED' });
+    assert(clientErrorMessage(netError, 'Failed.') === 'Failed.', 'clientErrorMessage hides network errors');
+    assert(clientErrorMessage(new TypeError("Cannot read properties of undefined (reading 'id')"), 'Failed.') === 'Failed.', 'clientErrorMessage hides programming errors');
+    assert(clientErrorMessage('a string', 'Failed.') === 'Failed.', 'clientErrorMessage hides non-Error values');
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  // -------------------------------------------------------------
+  // 10. LOGOUT REVOKES THE TOKEN
+  // -------------------------------------------------------------
+  console.log('\n--- 10. Logout Token Revocation ---');
+  try {
+    const { token } = await AuthService.login({ email: 'demo.user@finance.in', password: 'password123' });
+    const payload = jwt.decode(token) as { jti?: string; exp?: number };
+    assert(typeof payload.jti === 'string' && payload.jti.length > 0, 'Issued tokens carry a unique jti');
+    const second = jwt.decode((await AuthService.login({ email: 'demo.user@finance.in', password: 'password123' })).token) as { jti?: string };
+    assert(second.jti !== payload.jti, 'Each login gets a different jti');
+
+    const callMiddleware = (bearer: string) =>
+      new Promise<number>((resolve) => {
+        const req = { headers: { authorization: `Bearer ${bearer}` } } as unknown as AuthenticatedRequest;
+        const res = { status: (code: number) => ({ json: () => resolve(code) }) } as unknown as Response;
+        void authenticateToken(req, res, () => resolve(200));
+      });
+
+    assert((await callMiddleware(token)) === 200, 'Token is accepted before logout');
+    await AuthService.revokeToken(payload.jti!, payload.exp!);
+    assert(await AuthService.isTokenRevoked(payload.jti!), 'Revoked jti is recorded');
+    assert((await callMiddleware(token)) === 401, 'Token is rejected after logout');
+    assert(!(await AuthService.isTokenRevoked(second.jti!)), "Other sessions' tokens stay valid");
+  } catch (err) {
+    assert(false, 'Token revocation tests failed', (err as Error).message);
+  }
+
+  // -------------------------------------------------------------
+  // 11. RE-SYNC DOES NOT DUPLICATE LEGACY TRANSACTIONS
+  // -------------------------------------------------------------
+  console.log('\n--- 11. Legacy Transaction De-duplication ---');
+  try {
+    const legacyUser = await AuthService.signup({ name: 'Legacy Sync', email: `legacy.sync.${Date.now()}@example.com`, password: 'Str0ng!Pass1' });
+    const legacyUserId = legacyUser.user.id;
+    const account = await AccountService.connectMockAccount(legacyUserId, 'HDFC Bank');
+    const before = await db.queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM transactions WHERE account_id = $1', [account.id]);
+    // Rows saved before external IDs existed have none.
+    await db.query('UPDATE transactions SET external_transaction_id = NULL WHERE account_id = $1', [account.id]);
+    const sync = await AccountService.syncAccountData(legacyUserId, account.id);
+    const after = await db.queryOne<{ count: number }>('SELECT COUNT(*) AS count FROM transactions WHERE account_id = $1', [account.id]);
+    assert(Number(before?.count) > 0, 'Legacy account has transactions', `${before?.count}`);
+    assert(sync.insertedCount === 0, 'Re-sync inserts no copies of legacy transactions', `inserted ${sync.insertedCount}`);
+    assert(Number(after?.count) === Number(before?.count), 'Transaction count unchanged after re-sync', `${before?.count} → ${after?.count}`);
+  } catch (err) {
+    assert(false, 'Legacy de-duplication tests failed', (err as Error).message);
+  }
 
   console.log('\n========================================');
   console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
