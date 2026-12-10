@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
+import { AuthBackground, rise } from '../../components/auth/AuthBackground.js';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -53,103 +54,87 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const inputClass =
+    'peer w-full h-[52px] pl-12 rounded-2xl bg-surface-container-low border border-outline-variant/70 text-text-primary text-body-lg placeholder:text-text-metadata/70 transition-all duration-200 hover:border-outline focus:outline-none focus:bg-white focus:border-text-primary focus:ring-4 focus:ring-text-primary/[0.06]';
+  const iconClass =
+    'material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[20px] text-text-metadata transition-colors duration-200 peer-focus:text-text-primary pointer-events-none';
+
   return (
-    <div className="bg-background text-text-primary antialiased min-h-screen flex flex-col items-center justify-center font-body-sm relative overflow-hidden px-4">
-      {/* Atmospheric background glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[300px] h-[300px] bg-accent-insight-blue/10 rounded-full blur-[100px] pointer-events-none" />
+    <div className="auth-page-in relative min-h-screen min-h-[100dvh] w-full overflow-hidden bg-background text-text-primary antialiased font-body-sm flex items-center justify-center px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <AuthBackground />
 
-      <div className="w-full max-w-[390px] px-margin-mobile flex flex-col min-h-[780px] justify-between relative z-10 py-10">
-        <div className="pt-6">
-          {/* Brand Wordmark */}
-          <div className="flex items-center gap-2 mb-10">
-            <h1 className="font-headline-md text-headline-md font-bold tracking-tight text-text-primary">
+      <div className="relative z-10 w-full max-w-[400px] flex flex-col items-center">
+        {/* Card */}
+        <div className="auth-card-in w-full rounded-[2rem] bg-white/85 backdrop-blur-xl border border-white shadow-[0_1px_2px_rgba(17,17,19,0.04),0_24px_60px_-12px_rgba(17,17,19,0.14)] px-6 py-8 sm:px-8">
+          {/* Brand + welcome */}
+          <div className="flex flex-col items-center text-center">
+            <div className="auth-rise" style={rise(0)}>
+              <div className="auth-float w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-[0_10px_24px_-6px_rgba(17,17,19,0.35)]">
+                <span className="material-symbols-outlined icon-filled text-[28px]" aria-hidden="true">
+                  donut_large
+                </span>
+              </div>
+            </div>
+            <p className="auth-rise mt-4 text-body-sm font-medium text-text-secondary" style={rise(1)}>
               Spend Analysis
+            </p>
+            <h1 className="auth-rise mt-1 text-[28px] leading-9 font-semibold tracking-tight" style={rise(2)}>
+              Welcome back
             </h1>
-          </div>
-
-          {/* Welcome Header */}
-          <div className="mb-8">
-            <h2 className="font-headline-lg text-headline-lg font-semibold mb-2">Welcome back</h2>
-            <p className="font-body-sm text-body-sm text-text-secondary">
+            <p className="auth-rise mt-1.5 text-body-sm text-text-secondary" style={rise(3)}>
               Sign in to continue managing your spending.
             </p>
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             {infoMessage && !errorMessage && (
               <div
                 role="status"
-                className="p-3.5 rounded-lg bg-surface-container border border-border-subtle text-text-secondary text-body-sm flex items-center gap-2"
+                className="auth-alert p-3.5 rounded-2xl bg-pastel-blue/70 text-[#1D4ED8] text-body-sm flex items-start gap-2"
               >
-                <span className="material-symbols-outlined text-lg shrink-0">info</span>
+                <span className="material-symbols-outlined text-lg shrink-0" aria-hidden="true">info</span>
                 <span>{infoMessage}</span>
               </div>
             )}
             {errorMessage && (
-              <div className="p-3.5 rounded-lg bg-status-error/10 border border-status-error/20 text-status-error text-body-sm flex items-center gap-2">
-                <span className="material-symbols-outlined text-lg shrink-0">error</span>
+              <div
+                key={errorMessage}
+                role="alert"
+                className="auth-shake p-3.5 rounded-2xl bg-pastel-red/80 text-[#B42318] text-body-sm flex items-start gap-2"
+              >
+                <span className="material-symbols-outlined text-lg shrink-0" aria-hidden="true">error</span>
                 <span>{errorMessage}</span>
               </div>
             )}
 
             {/* Email Field */}
-            <div>
-              <label
-                className="block font-label-bold text-label-bold text-text-secondary mb-2 uppercase tracking-wider"
-                htmlFor="email"
-              >
+            <div className="auth-rise" style={rise(4)}>
+              <label className="block text-body-sm font-medium text-text-primary mb-2" htmlFor="email">
                 Email
               </label>
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary text-xl">
-                  mail
-                </span>
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
+                  placeholder="you@example.com"
                   required
-                  className="w-full h-12 pl-12 pr-4 rounded-lg bg-surface-container-high border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
+                  className={`${inputClass} pr-4`}
                 />
+                <span className={iconClass} aria-hidden="true">mail</span>
               </div>
             </div>
 
             {/* Password Field */}
-            <div>
-              <label
-                className="block font-label-bold text-label-bold text-text-secondary mb-2 uppercase tracking-wider"
-                htmlFor="password"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary text-xl">
-                  lock
-                </span>
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  required
-                  className="w-full h-12 pl-12 pr-12 rounded-lg bg-surface-container-high border border-border-subtle text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:ring-1 focus:ring-accent-insight-blue focus:border-accent-insight-blue transition-colors text-body-lg"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors focus:outline-none"
-                >
-                  <span className="material-symbols-outlined text-xl">
-                    {showPassword ? 'visibility_off' : 'visibility'}
-                  </span>
-                </button>
-              </div>
-              <div className="flex justify-end mt-2">
+            <div className="auth-rise" style={rise(5)}>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-body-sm font-medium text-text-primary" htmlFor="password">
+                  Password
+                </label>
                 <button
                   type="button"
                   onClick={() => {
@@ -158,46 +143,86 @@ export const LoginPage: React.FC = () => {
                       "Password reset isn't available in this demo yet. Use your registered password or create a new account."
                     );
                   }}
-                  className="font-metadata text-metadata text-accent-insight-blue hover:text-accent-insight-blue/80 transition-colors"
+                  className="text-body-sm font-medium text-accent-insight-blue hover:opacity-75 transition-opacity cursor-pointer"
                 >
                   Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  className={`${inputClass} pr-12`}
+                />
+                <span className={iconClass} aria-hidden="true">lock</span>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-text-metadata hover:text-text-primary hover:bg-surface-container-high active:scale-90 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-text-primary/20"
+                >
+                  <span key={String(showPassword)} className="material-symbols-outlined text-xl animate-scale-in" aria-hidden="true">
+                    {showPassword ? 'visibility_off' : 'visibility'}
+                  </span>
                 </button>
               </div>
             </div>
 
             {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-12 btn-primary text-body-lg hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {isSubmitting ? (
-                <>
-                  <span>Signing in...</span>
-                  <span className="material-symbols-outlined animate-spin text-sm">
-                    progress_activity
-                  </span>
-                </>
-              ) : (
-                <span>Log in</span>
-              )}
-            </button>
+            <div className="auth-rise pt-1" style={rise(6)}>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="group auth-sheen w-full h-[52px] btn-primary text-body-lg hover:-translate-y-px hover:shadow-[0_12px_28px_-6px_rgba(17,17,19,0.4)] active:translate-y-0 active:scale-[0.98] transition-all duration-200 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="material-symbols-outlined animate-spin text-[18px]" aria-hidden="true">
+                      progress_activity
+                    </span>
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Log in</span>
+                    <span
+                      className="material-symbols-outlined text-[18px] transition-transform duration-200 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    >
+                      arrow_forward
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
 
             {/* Sign Up Link */}
-            <div className="text-center mt-6">
-              <p className="font-body-sm text-body-sm text-text-secondary">
-                Don't have an account?{' '}
-                <Link to="/signup" className="text-text-primary font-medium hover:underline">
-                  Create account
-                </Link>
-              </p>
-            </div>
+            <p className="auth-rise text-center text-body-sm text-text-secondary" style={rise(7)}>
+              Don't have an account?{' '}
+              <Link
+                to="/signup"
+                className="relative font-semibold text-text-primary after:absolute after:left-0 after:-bottom-0.5 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-text-primary after:transition-transform after:duration-200 hover:after:scale-x-100"
+              >
+                Create account
+              </Link>
+            </p>
           </form>
         </div>
 
-        {/* Footer Trust Note */}
-        <div className="pb-6 text-center px-4">
-          <p className="font-metadata text-metadata text-text-metadata leading-relaxed">
+        {/* Trust Note */}
+        <div className="auth-rise mt-6 flex flex-col items-center gap-2.5 text-center px-4" style={rise(8)}>
+          <span className="badge bg-pastel-green">
+            <span className="material-symbols-outlined icon-filled text-[14px] text-status-success" aria-hidden="true">
+              verified_user
+            </span>
+            Consent-based &amp; secure
+          </span>
+          <p className="text-metadata text-text-metadata leading-relaxed max-w-[320px]">
             Your financial information is accessed through consent-based connections. We never ask for your bank password or UPI PIN.
           </p>
         </div>

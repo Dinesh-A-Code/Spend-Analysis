@@ -18,11 +18,15 @@ function sendAuthError(res: Response, error: unknown, clientStatus: number, cont
 export class AuthController {
   public static async signup(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { name, email, password, monthly_income, savings_target } = req.body;
+      const { name, email, password, phone, monthly_income, savings_target } = req.body;
+      if (typeof phone !== 'string' || !phone.trim()) {
+        throw new AuthValidationError('Please enter your mobile number.');
+      }
       const result = await AuthService.signup({
         name,
         email,
         password,
+        phone,
         monthly_income,
         savings_target
       });

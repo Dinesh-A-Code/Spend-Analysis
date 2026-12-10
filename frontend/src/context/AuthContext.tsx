@@ -27,6 +27,7 @@ interface AuthContextType {
     name: string;
     email: string;
     password: string;
+    phone: string;
     monthly_income?: number;
     savings_target?: number;
   }) => Promise<void>;
@@ -146,6 +147,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     name: string;
     email: string;
     password: string;
+    phone: string;
     monthly_income?: number;
     savings_target?: number;
   }): Promise<void> => {

@@ -155,6 +155,7 @@ class ApiService {
     name: string;
     email: string;
     password: string;
+    phone: string;
     monthly_income?: number;
     savings_target?: number;
   }): Promise<AuthResponse> {

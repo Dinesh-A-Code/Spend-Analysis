@@ -58,11 +58,14 @@ export class AuthService {
     name: string;
     email: string;
     password: string;
+    phone?: unknown;
     monthly_income?: number;
     savings_target?: number;
   }): Promise<{ user: UserProfileResponse; token: string }> {
     const email = data.email.trim().toLowerCase();
     const name = data.name.trim();
+    // Stored in E.164 form (+91XXXXXXXXXX); throws on an invalid number
+    const phone = data.phone === undefined ? null : normalizeIndianMobile(data.phone);
 
     if (!email || !email.includes('@')) {
       throw new AuthValidationError('Please provide a valid email address.');
@@ -90,9 +93,9 @@ export class AuthService {
     const savingsTarget = data.savings_target ?? 0;
 
     await db.query(`
-      INSERT INTO users (email, password_hash, name, monthly_income, savings_target)
-      VALUES ($1, $2, $3, $4, $5)
-    `, [email, passwordHash, name, monthlyIncome, savingsTarget]);
+      INSERT INTO users (email, password_hash, name, phone, monthly_income, savings_target)
+      VALUES ($1, $2, $3, $4, $5, $6)
+    `, [email, passwordHash, name, phone, monthlyIncome, savingsTarget]);
 
     const newUser = await db.queryOne<UserProfileResponse>(`
       SELECT id, email, name, phone, monthly_income, savings_target, created_at
