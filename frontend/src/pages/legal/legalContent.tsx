@@ -18,7 +18,7 @@ const PUBLISHER = {
   email: '[TO FILL: contact email]',
   grievanceOfficer: '[TO FILL: Grievance Officer name]',
   grievanceEmail: '[TO FILL: grievance email]',
-  hostingRegions: '[TO FILL: Render and Supabase regions, e.g. Singapore]',
+  hostingRegions: '[TO FILL: Vercel and Supabase regions, e.g. Singapore]',
   courtsCity: '[TO FILL: city]',
 };
 
@@ -135,7 +135,7 @@ export const PrivacyPolicyContent: React.FC = () => (
       <List
         items={[
           <>
-            <B>Render</B> hosts the Spend Analysis server.
+            <B>Vercel</B> hosts the Spend Analysis server.
           </>,
           <>
             <B>Supabase</B> hosts our database.
@@ -155,7 +155,7 @@ export const PrivacyPolicyContent: React.FC = () => (
 
     <Section title="8. Where your data is stored">
       <P>
-        Your data is stored on servers operated by Render and Supabase in {PUBLISHER.hostingRegions}.
+        Your data is stored on servers operated by Vercel and Supabase in {PUBLISHER.hostingRegions}.
         Connections between the app, our server and our database are encrypted.
       </P>
     </Section>

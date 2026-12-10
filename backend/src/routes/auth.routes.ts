@@ -7,7 +7,7 @@ const router = Router();
 
 /**
  * Password-guessing protection: at most 10 failed logins per email address in
- * 15 minutes. Keyed by email rather than IP because behind Render's proxies the
+ * 15 minutes. Keyed by email rather than IP because behind the host's proxies the
  * client IP is not reliable, and an IP-only limit could end up shared by every
  * user. Successful logins are not counted.
  */

@@ -9,6 +9,8 @@ dotenv.config();
 
 const app = express();
 app.disable('x-powered-by');
+// Behind Vercel's proxy: trust one hop so req.ip and rate limiting see the real client.
+app.set('trust proxy', 1);
 // 5001 rather than 5000: macOS AirPlay Receiver listens on :5000 and answers 403.
 const PORT = Number(process.env.PORT) || 5001;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -34,7 +36,7 @@ app.use(cors({
 app.use(express.json());
 
 // Initialize DB schema on startup. A failure is remembered so the health check
-// reports it (Render then keeps the previous version live) and retries it.
+// reports it (the deploy platform can then keep the previous version live) and retries it.
 let schemaInitError: unknown = null;
 initDatabase().catch(err => {
   schemaInitError = err;

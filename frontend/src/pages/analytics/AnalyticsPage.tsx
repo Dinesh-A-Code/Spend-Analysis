@@ -103,7 +103,7 @@ export const AnalyticsPage: React.FC = () => {
   };
 
   // Build Conic Gradient for Donut Chart
-  let gradientString = '#3B82F6 0% 100%';
+  let gradientString = '#E5E7EB 0% 100%';
   if (totalCatSpend > 0) {
     let currentDeg = 0;
     const gradientParts: string[] = [];
@@ -116,6 +116,11 @@ export const AnalyticsPage: React.FC = () => {
     });
     gradientString = gradientParts.join(', ');
   }
+  // The ring's centre names the biggest category instead of a meaningless 100%.
+  const topCategory = categoriesEntries.reduce<[string, number] | null>(
+    (best, entry) => (best === null || entry[1] > best[1] ? entry : best),
+    null,
+  );
 
   // Max value for bar chart proportional height
   const maxTrendExpense =
@@ -301,9 +306,16 @@ export const AnalyticsPage: React.FC = () => {
                   />
                   <div className="absolute inset-0 flex items-center justify-center">
                   <div className="w-24 h-24 bg-surface-container-low rounded-full flex items-center justify-center border border-border-subtle anim-fade">
-                    <span className="font-headline-md text-headline-md font-bold text-on-surface">
-                      100%
-                    </span>
+                    {topCategory ? (
+                      <div className="text-center leading-tight">
+                        <span className="block font-headline-md text-headline-md font-bold text-on-surface">
+                          {formatPercentage(topCategory[1], totalCatSpend)}
+                        </span>
+                        <span className="block text-[11px] text-text-secondary">{topCategory[0]}</span>
+                      </div>
+                    ) : (
+                      <span className="text-body-sm text-text-secondary">No spend</span>
+                    )}
                   </div>
                   </div>
                 </div>
