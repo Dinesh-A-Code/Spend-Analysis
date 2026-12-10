@@ -158,3 +158,176 @@
 .animate-scale-in {
   animation: scale-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ---------- Auth screens (login) ---------- */
+
+/* Soft pastel blobs drifting behind the card (home page pastel palette) */
+.auth-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.9;
+  will-change: transform;
+}
+.auth-blob-a { animation: auth-drift-a 22s ease-in-out infinite alternate; }
+.auth-blob-b { animation: auth-drift-b 26s ease-in-out infinite alternate; }
+.auth-blob-c { animation: auth-drift-c 30s ease-in-out infinite alternate; }
+
+@keyframes auth-drift-a {
+  0%   { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(40px, 60px) scale(1.15); }
+}
+@keyframes auth-drift-b {
+  0%   { transform: translate(0, 0) scale(1.05); }
+  100% { transform: translate(-50px, -40px) scale(0.92); }
+}
+@keyframes auth-drift-c {
+  0%   { transform: translate(0, 0) scale(0.95); }
+  100% { transform: translate(30px, -50px) scale(1.1); }
+}
+
+/* Faint dot grid that fades out towards the edges */
+.auth-dots {
+  background-image: radial-gradient(rgba(17, 17, 19, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+
+/* Staggered entrance: set animation-delay inline per element */
+.auth-rise {
+  opacity: 0;
+  animation: auth-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes auth-rise {
+  0%   { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* Card entrance */
+.auth-card-in {
+  opacity: 0;
+  animation: auth-card-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes auth-card-in {
+  0%   { opacity: 0; transform: translateY(24px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Logo tile: gentle float */
+.auth-float { animation: auth-float 5s ease-in-out infinite; }
+@keyframes auth-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* Alert banners: slide in; errors also shake once */
+.auth-alert { animation: auth-alert-in 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.auth-shake { animation: auth-alert-in 0.35s cubic-bezier(0.16, 1, 0.3, 1), auth-shake 0.45s ease-in-out 0.1s; }
+@keyframes auth-alert-in {
+  0%   { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-6px); }
+  40%      { transform: translateX(5px); }
+  60%      { transform: translateX(-3px); }
+  80%      { transform: translateX(2px); }
+}
+
+/* Primary button: light sheen sweeps across on hover */
+.auth-sheen { position: relative; overflow: hidden; }
+.auth-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transition: transform 0.7s ease;
+  pointer-events: none;
+}
+.auth-sheen:hover::after { transform: translateX(120%) skewX(-20deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-blob-a, .auth-blob-b, .auth-blob-c, .auth-float,
+  .auth-alert, .auth-shake { animation: none; }
+  .auth-rise, .auth-card-in { animation: none; opacity: 1; }
+  .auth-sheen::after { display: none; }
+}
+
+/* ---------- Welcome screen visual: a ring of dashes that draws in, then breathes ---------- */
+.welcome-ring { animation: welcome-spin 60s linear infinite; transform-origin: 100px 100px; }
+@keyframes welcome-spin { to { transform: rotate(360deg); } }
+
+.welcome-dash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: welcome-dash-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+             welcome-dash-pulse 3.2s ease-in-out infinite;
+}
+@keyframes welcome-dash-in { to { stroke-dashoffset: 0; } }
+@keyframes welcome-dash-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.35; }
+}
+
+.welcome-core { animation: welcome-core 4s ease-in-out infinite; transform-origin: 100px 100px; }
+@keyframes welcome-core {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}
+
+/* Custom checkbox tick draws in */
+.check-tick { stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.05s; }
+.peer:checked ~ * .check-tick { stroke-dashoffset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-ring, .welcome-core { animation: none; }
+  .welcome-dash { animation: none; stroke-dashoffset: 0; }
+  .check-tick { transition: none; }
+}
+
+/* Whole login page eases in over the plain launch background */
+.auth-page-in { animation: auth-page-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes auth-page-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .auth-page-in { animation: none; } }
+
+/* ---------- Welcome intro (dark, swipeable) ---------- */
+.wl-scroll { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wl-scroll::-webkit-scrollbar { display: none; }
+
+.wl-glow { position: absolute; border-radius: 9999px; filter: blur(80px); opacity: 0.55; }
+.wl-glow-a { width: 340px; height: 340px; top: -90px; left: -80px; background: #2563EB; animation: auth-drift-a 16s ease-in-out infinite; }
+.wl-glow-b { width: 320px; height: 320px; bottom: 10%; right: -110px; background: #7C3AED; opacity: 0.4; animation: auth-drift-b 19s ease-in-out infinite; }
+
+/* Elements wait hidden until their slide is active, then play */
+.wl-visual, .wl-copy { opacity: 0; transform: translateY(14px) scale(0.97); transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.wl-copy { transition-delay: 0.1s; }
+.wl-visual.wl-active, .wl-copy.wl-active { opacity: 1; transform: none; }
+
+.wl-ring { transform-origin: 100px 100px; animation: welcome-spin 50s linear infinite; }
+.wl-dash { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.wl-active .wl-dash { animation: welcome-dash-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.wl-pop { transform-origin: 100px 100px; transform: scale(0); }
+.wl-active .wl-pop { animation: splash-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s forwards; }
+@keyframes splash-pop { to { transform: scale(1); } }
+
+.wl-bar { transform-origin: left; transform: scaleX(0); }
+.wl-active .wl-bar { animation: wl-bar 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+@keyframes wl-bar { to { transform: scaleX(1); } }
+
+.wl-grow { transform-origin: bottom; transform: scaleY(0); }
+.wl-active .wl-grow { animation: wl-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+@keyframes wl-grow { to { transform: scaleY(1); } }
+
+.wl-chip { opacity: 0; }
+.wl-active .wl-chip { animation: auth-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.8s forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-glow, .wl-ring { animation: none; }
+  .wl-visual, .wl-copy { opacity: 1; transform: none; transition: none; }
+  .wl-dash { stroke-dashoffset: 0; animation: none !important; }
+  .wl-pop, .wl-bar, .wl-grow { transform: none; animation: none !important; }
+  .wl-chip { opacity: 1; animation: none !important; }
+}

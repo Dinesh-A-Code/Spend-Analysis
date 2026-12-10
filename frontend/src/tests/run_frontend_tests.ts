@@ -776,16 +776,16 @@ test('15. Settings, Consent Revocation & Financial Data Deletion Specifications'
 
 // 16. Public Landing Page Specifications & Routing
 test('16. Public Landing Page Specifications & Routing', async (t) => {
-  await t.test('Unauthenticated user visiting / renders LandingPage', () => {
+  await t.test('Unauthenticated user visiting / renders WelcomePage', () => {
     const resolveRootRoute = (isAuthenticated: boolean) =>
-      isAuthenticated ? '/dashboard' : 'LandingPage';
+      isAuthenticated ? '/dashboard' : 'WelcomePage';
 
-    assert.equal(resolveRootRoute(false), 'LandingPage');
+    assert.equal(resolveRootRoute(false), 'WelcomePage');
   });
 
   await t.test('Authenticated user visiting / redirects directly to /dashboard', () => {
     const resolveRootRoute = (isAuthenticated: boolean) =>
-      isAuthenticated ? '/dashboard' : 'LandingPage';
+      isAuthenticated ? '/dashboard' : 'WelcomePage';
 
     assert.equal(resolveRootRoute(true), '/dashboard');
   });

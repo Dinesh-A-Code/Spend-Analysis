@@ -11,16 +11,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background text-text-primary flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <span className="material-symbols-outlined text-4xl animate-spin text-accent-insight-blue">
-            progress_activity
-          </span>
-          <p className="text-body-sm text-text-secondary">Loading your workspace...</p>
-        </div>
-      </div>
-    );
+    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
   }
 
   if (!isAuthenticated) {
@@ -37,16 +28,7 @@ export const PublicOnlyRoute: React.FC<ProtectedRouteProps> = ({ children }) => 
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background text-text-primary flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <span className="material-symbols-outlined text-4xl animate-spin text-accent-insight-blue">
-            progress_activity
-          </span>
-          <p className="text-body-sm text-text-secondary">Loading...</p>
-        </div>
-      </div>
-    );
+    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
   }
 
   if (isAuthenticated) {

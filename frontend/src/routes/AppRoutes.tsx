@@ -1,4 +1,6 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { setSystemBarsDark } from '../services/systemBars.js';
 import { ProtectedRoute, PublicOnlyRoute } from '../components/layout/ProtectedRoute.js';
 import { AppLayout } from '../components/layout/AppLayout.js';
 import { LoginPage } from '../pages/auth/LoginPage.js';
@@ -13,24 +15,21 @@ import { TransactionsPage } from '../pages/transactions/TransactionsPage.js';
 import { BudgetPage } from '../pages/budget/BudgetPage.js';
 import { AIInsightsPage } from '../pages/insights/AIInsightsPage.js';
 import { SettingsPage } from '../pages/settings/SettingsPage.js';
-import { LandingPage } from '../pages/landing/LandingPage.js';
+import { WelcomePage } from '../pages/welcome/WelcomePage.js';
 import { LegalPage } from '../pages/legal/LegalPage.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export const AppRoutes: React.FC = () => {
   const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
+  const { pathname } = useLocation();
+
+  // Dark system bars on the dark welcome/loading screens, light everywhere else.
+  const darkScreen = isLoading || (pathname === '/' && !isAuthenticated);
+  useEffect(() => setSystemBarsDark(darkScreen), [darkScreen]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background text-text-primary flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <span className="material-symbols-outlined text-4xl animate-spin text-accent-insight-blue">
-            progress_activity
-          </span>
-          <p className="text-body-sm text-text-secondary">Loading...</p>
-        </div>
-      </div>
-    );
+    // Plain background only: the login page then fades in over it.
+    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
   }
 
   if (connectionError) {
@@ -62,7 +61,7 @@ export const AppRoutes: React.FC = () => {
       <Route
         path="/"
         element={
-          isAuthenticated ? <Navigate to="/dashboard" replace /> : <LandingPage />
+          isAuthenticated ? <Navigate to="/dashboard" replace /> : <WelcomePage />
         }
       />
 
@@ -141,7 +140,7 @@ export const AppRoutes: React.FC = () => {
       {/* Catch-all fallback */}
       <Route
         path="*"
-        element={<Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />}
+        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <WelcomePage />}
       />
     </Routes>
   );
