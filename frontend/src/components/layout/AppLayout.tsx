@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from '../navigation/BottomNav.js';
+import { ConnectionBanner } from '../common/ConnectionBanner.js';
+import { PullToRefresh } from '../common/PullToRefresh.js';
 import { NotificationPanelProvider } from '../notifications/NotificationPanel.js';
 
 interface AppLayoutProps {
@@ -17,6 +19,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, showNav = true }
         {children || <Outlet />}
       </div>
       {showNav && <BottomNav />}
+      <ConnectionBanner />
+      <PullToRefresh />
     </div>
     </NotificationPanelProvider>
   );

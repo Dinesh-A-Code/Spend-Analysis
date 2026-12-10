@@ -10,6 +10,9 @@ import { CATEGORY_COLORS } from '../../components/dashboard/categoryColors.js';
 import { StatementSummaryCard } from '../../components/dashboard/StatementSummaryCard.js';
 import { BellButton } from '../../components/notifications/NotificationPanel.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { useAnchorDate, todayIso } from '../../services/anchorDate.js';
+import { useOnRefresh } from '../../services/refresh.js';
+import { LoadError } from '../../components/common/LoadError.js';
 import type {
   Period,
   PaymentSource,
@@ -25,6 +28,8 @@ export const DashboardPage: React.FC = () => {
   const [analyticsData, setAnalyticsData] = useState<UPISpendingAnalysisResponse | null>(null);
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const anchor = useAnchorDate();
   const [selectedPaymentSource, setSelectedPaymentSource] = useState<PaymentSource | null>(null);
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   useCloseOnBack(periodMenuOpen, () => setPeriodMenuOpen(false));
@@ -37,34 +42,45 @@ export const DashboardPage: React.FC = () => {
       return;
     }
 
+    if (anchor === null) return; // still finding out which date to open on
     try {
       setIsLoading(true);
+      setLoadError(false);
       const [upiResponse, insightsResponse] = await Promise.all([
-        api.getUPIAnalysis(period, '2026-08-31'),
+        api.getUPIAnalysis(period, anchor),
         api.getInsights(),
       ]);
 
       setAnalyticsData(upiResponse);
       setInsights(insightsResponse.insights.filter((i) => !i.is_dismissed));
       // Warm the other main screens so switching tabs is instant
-      api.prefetchMainScreens('2026-08-31');
+      api.prefetchMainScreens(anchor);
     } catch {
-      // Graceful fallback
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, [hasConnectedAccount, accounts.length, period]);
+  }, [hasConnectedAccount, accounts.length, period, anchor]);
 
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+  useOnRefresh(loadDashboardData);
 
   // If no account connected, render empty state
   if (!hasConnectedAccount || accounts.length === 0) {
     return <EmptyDashboard />;
   }
 
-  if (isLoading && !analyticsData) {
+  if (loadError && !analyticsData) {
+    return (
+      <div className="pt-16">
+        <LoadError onRetry={loadDashboardData} />
+      </div>
+    );
+  }
+
+  if ((isLoading || anchor === null) && !analyticsData) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-text-secondary">
         <span className="material-symbols-outlined text-4xl animate-spin text-accent-insight-blue">
@@ -135,7 +151,7 @@ export const DashboardPage: React.FC = () => {
   }
 
   const periodTitle =
-    period === 'daily' ? "Today's spending" : period === 'weekly' ? "This week's spending" : "This month's spending";
+    period === 'daily' ? (anchor === null || anchor === todayIso() ? "Today's spending" : 'Latest day\'s spending') : period === 'weekly' ? "This week's spending" : "This month's spending";
 
   // Period label comes from the dates the API used, never from fixed text
   const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>

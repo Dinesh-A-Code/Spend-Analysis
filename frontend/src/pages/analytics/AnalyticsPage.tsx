@@ -5,6 +5,9 @@ import { BellButton } from '../../components/notifications/NotificationPanel.js'
 import { AnimatedNumber } from '../../components/common/AnimatedNumber.js';
 import { CoverflowPicker } from '../../components/common/CoverflowPicker.js';
 import { usePeriodPicker } from '../../services/usePeriodPicker.js';
+import { useAnchorDate, todayIso } from '../../services/anchorDate.js';
+import { useOnRefresh } from '../../services/refresh.js';
+import { LoadError } from '../../components/common/LoadError.js';
 import type {
   Period,
   UPISpendingAnalysisResponse,
@@ -14,8 +17,6 @@ import type {
 
 // Analysis anchor date. The demo/sandbox dataset is centred on this date
 // (see AGENTS.md §14); swap for the current date once live data is used.
-const ANCHOR_DATE = '2026-08-31';
-
 const CATEGORY_COLORS: Record<string, string> = {
   Food: '#3B82F6',
   Shopping: '#8B5CF6',
@@ -36,15 +37,20 @@ export const AnalyticsPage: React.FC = () => {
   const [trends, setTrends] = useState<MonthlyTrendItem[]>([]);
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const anchor = useAnchorDate();
+  const baseDate = anchor ?? todayIso();
 
-  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate } = usePeriodPicker(period, ANCHOR_DATE);
+  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate } = usePeriodPicker(period, baseDate);
   const latestRequest = useRef(0);
 
 
   const loadAnalytics = useCallback(async () => {
+    if (anchor === null) return; // still finding out which date to open on
     const requestId = ++latestRequest.current;
     try {
       setIsLoading(true);
+      setLoadError(false);
       const [upiRes, trendsRes, insightsRes] = await Promise.all([
         api.getUPIAnalysis(period, anchorDate),
         api.getTrends(),
@@ -57,15 +63,16 @@ export const AnalyticsPage: React.FC = () => {
       setTrends(trendsRes.trends || []);
       setInsights(insightsRes.insights.filter((i) => !i.is_dismissed));
     } catch {
-      // Graceful error fallback
+      if (requestId === latestRequest.current) setLoadError(true);
     } finally {
       if (requestId === latestRequest.current) setIsLoading(false);
     }
-  }, [period, anchorDate]);
+  }, [period, anchorDate, anchor]);
 
   useEffect(() => {
     loadAnalytics();
   }, [loadAnalytics]);
+  useOnRefresh(loadAnalytics);
 
   // The exact day, week or month the numbers are for, taken from the dates the API used
   const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
@@ -145,7 +152,7 @@ export const AnalyticsPage: React.FC = () => {
   const monthOverMonthPct = ((): number | null => {
     if (period !== 'monthly') return null;
     // No comparison for a month that has not happened yet
-    if (anchorDate > ANCHOR_DATE) return null;
+    if (anchorDate > baseDate) return null;
     const anchor = new Date(`${anchorDate}T00:00:00`);
     const curYear = anchor.getFullYear();
     const curMonth = anchor.getMonth() + 1;
@@ -247,7 +254,9 @@ export const AnalyticsPage: React.FC = () => {
           ariaLabel={period === 'daily' ? 'Choose a day' : period === 'weekly' ? 'Choose a week' : 'Choose a month'}
         />
 
-        {isLoading && !analyticsData ? (
+        {loadError && !isLoading ? (
+          <LoadError onRetry={loadAnalytics} />
+        ) : isLoading && !analyticsData ? (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5" role="status" aria-label="Calculating analytics">
             <div className="skeleton h-28 rounded-3xl md:col-span-12" />
             <div className="skeleton h-64 rounded-3xl md:col-span-6" />

@@ -96,6 +96,13 @@ export const EmptyDashboard: React.FC = () => {
             >
               Maybe later
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('/transactions')}
+              className="mt-2 font-body-sm text-body-sm text-accent-insight-blue font-medium cursor-pointer"
+            >
+              Or add a transaction by hand
+            </button>
           </section>
         )}
 

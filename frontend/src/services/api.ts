@@ -26,6 +26,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Today in the phone's own time zone, YYYY-MM-DD (the default date when a screen does not pass one). */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 class ApiService {
   private token: string | null = null;
 
@@ -131,8 +137,11 @@ class ApiService {
         headers,
       });
     } catch {
+      // Tell the offline banner: the phone may report "online" while nothing can actually be reached
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('app:network-error'));
       throw new ApiError("Can't reach Spend Analysis. Check your internet connection and try again.", 0);
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('app:network-ok'));
 
     let data: ApiResponse<T>;
     try {
@@ -292,12 +301,33 @@ class ApiService {
 
   public async getUPIAnalysis(
     period: Period = 'daily',
-    date: string = '2026-08-31'
+    date: string = localToday()
   ): Promise<UPISpendingAnalysisResponse> {
     return this.request<UPISpendingAnalysisResponse>(
       `/analytics/upi?period=${period}&date=${date}`,
       { method: 'GET' }
     );
+  }
+
+  /** The date the app should open on: the user's latest transaction, never in the future. */
+  public async getAnchorDate(): Promise<string> {
+    const res = await this.request<{ date: string }>('/transactions/anchor', { method: 'GET' });
+    return res.date;
+  }
+
+  /** Adds one transaction by hand (cash, a missed UPI payment...). */
+  public async addTransaction(input: {
+    date: string;
+    amount: number;
+    type: 'Debit' | 'Credit';
+    merchant: string;
+    category?: string;
+    note?: string;
+  }): Promise<{ transaction: Transaction }> {
+    return this.request<{ transaction: Transaction }>('/transactions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
 
   public async getTransactions(params?: {
@@ -317,7 +347,7 @@ class ApiService {
     return this.request<{ transactions: Transaction[] }>(endpoint, { method: 'GET' });
   }
 
-  public async getBudgets(date: string = '2026-08-31'): Promise<BudgetOverview> {
+  public async getBudgets(date: string = localToday()): Promise<BudgetOverview> {
     return this.request<BudgetOverview>(`/budgets?date=${date}`, {
       method: 'GET',
     });
@@ -332,7 +362,7 @@ class ApiService {
 
   public async getAnalyticsSummary(
     period: Period = 'monthly',
-    date: string = '2026-08-31'
+    date: string = localToday()
   ): Promise<AnalyticsSummary> {
     return this.request<AnalyticsSummary>(
       `/analytics/summary?period=${period}&date=${date}`,

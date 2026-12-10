@@ -10,6 +10,7 @@ import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
 import { clientErrorMessage, BankAlreadyConnectedError } from '../utils/errors.js';
 import { StatementImportService, deriveMerchant, detectPaymentSource } from '../services/statementImport.service.js';
+import { ManualEntryService, ManualEntryError } from '../services/manualEntry.service.js';
 import jwt from 'jsonwebtoken';
 import { type Response } from 'express';
 import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth.middleware.js';
@@ -561,6 +562,55 @@ async function runTestSuite(): Promise<void> {
     assert(syncRejected, 'A statement account cannot be synced like a bank connection');
   } catch (err) {
     assert(false, 'Statement import tests failed', (err as Error).message);
+  }
+
+  // -------------------------------------------------------------
+  // MANUAL ENTRY + OPENING DATE
+  // -------------------------------------------------------------
+  console.log('\n--- Manual Entry ---');
+  try {
+    const mUser = await AuthService.signup({ name: 'Manual User', email: 'manual.user@finance.in', password: 'mypassword123', phone: '9876543211' });
+    const mid = mUser.user.id;
+    const TODAY = '2026-12-10';
+
+    assert((await ManualEntryService.anchorDate(mid, TODAY)) === TODAY, 'A user with no transactions opens on today');
+
+    const tx = await ManualEntryService.add(mid, { date: '2026-12-09', amount: 120.456, type: 'Debit', merchant: '  Local   Tea Shop ', note: 'chai' }, TODAY);
+    assert(tx.amount === 120.46 && tx.type === 'Debit', 'Manual entry rounds the amount to paise and keeps the type', `amount ${tx.amount}`);
+    assert(tx.merchant === 'Local Tea Shop' && tx.category === 'Food', 'Manual entry tidies the merchant and auto-categorises it', `${tx.merchant}/${tx.category}`);
+
+    const picked = await ManualEntryService.add(mid, { date: TODAY, amount: 999, merchant: 'Gift', category: 'Shopping' }, TODAY);
+    assert(picked.category === 'Shopping', 'A category chosen by the user is respected');
+
+    const income = await ManualEntryService.add(mid, { date: TODAY, amount: 5000, type: 'Credit', merchant: 'Freelance client' }, TODAY);
+    assert(income.type === 'Credit' && income.category === 'Other', 'Manual income is stored as a credit');
+
+    assert((await ManualEntryService.anchorDate(mid, TODAY)) === TODAY, 'The opening date follows the latest transaction');
+    assert((await ManualEntryService.anchorDate(mid, '2026-12-09')) === '2026-12-09', 'The opening date never goes past today');
+
+    for (const [label, input] of [
+      ['zero amount', { date: TODAY, amount: 0, merchant: 'X' }],
+      ['negative amount', { date: TODAY, amount: -5, merchant: 'X' }],
+      ['text amount', { date: TODAY, amount: '50', merchant: 'X' }],
+      ['bad date', { date: '2026-13-40', amount: 5, merchant: 'X' }],
+      ['future date', { date: '2026-12-11', amount: 5, merchant: 'X' }],
+      ['missing merchant', { date: TODAY, amount: 5, merchant: '   ' }],
+      ['bad type', { date: TODAY, amount: 5, merchant: 'X', type: 'Refund' }]
+    ] as const) {
+      let refused = false;
+      try { await ManualEntryService.add(mid, input as any, TODAY); } catch (e) { refused = e instanceof ManualEntryError; }
+      assert(refused, `Manual entry refuses ${label}`);
+    }
+
+    const mAccounts = (await AccountService.getAccounts(mid)).filter((a) => a.provider_id === 'manual');
+    assert(mAccounts.length === 1, 'All manual entries share one hidden account', `${mAccounts.length} accounts`);
+    const bankOk = await AccountService.connectMockAccount(mid, 'HDFC Bank');
+    assert(bankOk.consent_granted === 1, 'A user with manual entries can still connect one bank');
+    let manualSyncRejected = false;
+    try { await AccountService.syncAccountData(mid, mAccounts[0].id); } catch { manualSyncRejected = true; }
+    assert(manualSyncRejected, 'The manual account cannot be synced like a bank');
+  } catch (err) {
+    assert(false, 'Manual entry tests failed', (err as Error).message);
   }
 
   console.log('\n========================================');

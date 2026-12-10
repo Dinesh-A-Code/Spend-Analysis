@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/index.js';
+import { useAnchorDate } from '../../services/anchorDate.js';
+import { useOnRefresh } from '../../services/refresh.js';
+import { LoadError } from '../../components/common/LoadError.js';
 import { BellButton } from '../../components/notifications/NotificationPanel.js';
 
 export const BudgetPage: React.FC = () => {
@@ -14,28 +17,33 @@ export const BudgetPage: React.FC = () => {
   const [newLimitInput, setNewLimitInput] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const anchor = useAnchorDate();
 
 
   const loadBudgets = useCallback(async () => {
+    if (anchor === null) return; // still finding out which date to open on
     try {
       setIsLoading(true);
+      setLoadError(false);
       const [budgetRes, insightsRes] = await Promise.all([
-        api.getBudgets('2026-08-31'),
+        api.getBudgets(anchor),
         api.getInsights(),
       ]);
 
       setBudgetOverview(budgetRes);
       setInsights(insightsRes.insights.filter((i) => !i.is_dismissed));
     } catch {
-      // Graceful error fallback
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [anchor]);
 
   useEffect(() => {
     loadBudgets();
   }, [loadBudgets]);
+  useOnRefresh(loadBudgets);
 
   const handleOpenEdit = (item: BudgetStatusItem) => {
     setEditingCategory(item);
@@ -204,7 +212,9 @@ export const BudgetPage: React.FC = () => {
             Categories
           </h3>
 
-          {isLoading ? (
+          {loadError && !isLoading ? (
+            <LoadError onRetry={loadBudgets} />
+          ) : isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-text-secondary">
               <span className="material-symbols-outlined text-3xl animate-spin text-accent-insight-blue">
                 progress_activity

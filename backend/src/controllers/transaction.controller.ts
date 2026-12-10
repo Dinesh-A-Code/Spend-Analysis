@@ -5,8 +5,33 @@ import { type PaymentSource, type Category, type TransactionType, type Period } 
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
 import { clientErrorMessage } from '../utils/errors.js';
 import { StatementImportService, MAX_ROWS_PER_IMPORT } from '../services/statementImport.service.js';
+import { ManualEntryService, ManualEntryError } from '../services/manualEntry.service.js';
 
 export class TransactionController {
+  /** POST /transactions: add one transaction by hand (cash, a missed UPI payment...). */
+  public static async addManual(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const transaction = await ManualEntryService.add(req.user!.userId, req.body ?? {});
+      res.status(201).json({ success: true, data: { transaction } });
+    } catch (error) {
+      if (error instanceof ManualEntryError) {
+        res.status(400).json({ success: false, error: error.message });
+        return;
+      }
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to add the transaction.') });
+    }
+  }
+
+  /** GET /transactions/anchor: the date the app should open on (latest activity, never in the future). */
+  public static async getAnchor(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const date = await ManualEntryService.anchorDate(req.user!.userId);
+      res.status(200).json({ success: true, data: { date } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to load the date.') });
+    }
+  }
+
   /** POST /transactions/import: rows already read from an uploaded bank statement on the device. */
   public static async importStatement(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {

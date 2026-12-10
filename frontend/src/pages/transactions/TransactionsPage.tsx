@@ -5,8 +5,11 @@ import type { Period, PaymentSource, Category, Transaction } from '../../types/i
 import { BellButton } from '../../components/notifications/NotificationPanel.js';
 import { CoverflowPicker } from '../../components/common/CoverflowPicker.js';
 import { usePeriodPicker } from '../../services/usePeriodPicker.js';
-
-const ANCHOR_DATE = '2026-08-31';
+import { useAnchorDate, todayIso, refreshAnchorDate } from '../../services/anchorDate.js';
+import { formatRupees } from '../../services/money.js';
+import { useOnRefresh } from '../../services/refresh.js';
+import { LoadError } from '../../components/common/LoadError.js';
+import { AddTransactionSheet } from '../../components/transactions/AddTransactionSheet.js';
 
 const PAYMENT_SOURCES: (PaymentSource | 'All Sources')[] = [
   'All Sources',
@@ -38,13 +41,18 @@ export const TransactionsPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<Category | 'All Categories'>('All Categories');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate, selected } = usePeriodPicker(period, ANCHOR_DATE);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [addOpen, setAddOpen] = useState<boolean>(false);
+  const anchor = useAnchorDate();
+  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate, selected } = usePeriodPicker(period, anchor ?? todayIso());
   const latestRequest = useRef(0);
 
   const loadTransactions = useCallback(async () => {
+    if (anchor === null) return; // still finding out which date to open on
     const requestId = ++latestRequest.current;
     try {
       setIsLoading(true);
+      setLoadError(false);
       const res = await api.getTransactions({
         period,
         date: anchorDate,
@@ -53,15 +61,16 @@ export const TransactionsPage: React.FC = () => {
       if (requestId !== latestRequest.current) return;
       setTransactions(res.transactions || []);
     } catch {
-      // Graceful error fallback
+      if (requestId === latestRequest.current) setLoadError(true);
     } finally {
       if (requestId === latestRequest.current) setIsLoading(false);
     }
-  }, [period, anchorDate]);
+  }, [period, anchorDate, anchor]);
 
   useEffect(() => {
     loadTransactions();
   }, [loadTransactions]);
+  useOnRefresh(loadTransactions);
 
   // Filter transactions dynamically
   const filteredTransactions = useMemo(() => {
@@ -141,13 +150,24 @@ export const TransactionsPage: React.FC = () => {
 
       <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">
         {/* Title Section */}
-        <div className="space-y-1">
-          <h2 className="font-headline-lg text-headline-lg font-bold text-text-primary">
-            Transactions
-          </h2>
-          <p className="font-body-sm text-body-sm text-on-surface-variant">
-            See where your money went
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="font-headline-lg text-headline-lg font-bold text-text-primary">
+              Transactions
+            </h2>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              See where your money went
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            aria-label="Add transaction"
+            className="shrink-0 h-11 pl-3 pr-4 rounded-full bg-text-primary text-white text-body-sm font-semibold flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
+            Add
+          </button>
         </div>
 
         {/* Total Spent Card */}
@@ -156,7 +176,7 @@ export const TransactionsPage: React.FC = () => {
             Total spent this period
           </h3>
           <div className="font-display-currency-mobile md:font-display-currency text-display-currency-mobile md:text-display-currency font-bold text-on-surface">
-            ₹{totalSpent.toLocaleString('en-IN')}
+            ₹{formatRupees(totalSpent)}
           </div>
         </div>
 
@@ -250,11 +270,13 @@ export const TransactionsPage: React.FC = () => {
           <div className="flex justify-between items-center text-label-bold font-label-bold uppercase tracking-wider text-text-secondary">
             <span>{periodLabel}</span>
             <span>
-              {filteredTransactions.length} {filteredTransactions.length === 1 ? 'transaction' : 'transactions'} • ₹{totalSpent.toLocaleString('en-IN')} spent
+              {filteredTransactions.length} {filteredTransactions.length === 1 ? 'transaction' : 'transactions'} • ₹{formatRupees(totalSpent)} spent
             </span>
           </div>
 
-          {isLoading ? (
+          {loadError && !isLoading ? (
+            <LoadError onRetry={loadTransactions} />
+          ) : isLoading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-text-secondary">
               <span className="material-symbols-outlined text-3xl animate-spin text-accent-insight-blue">
                 progress_activity
@@ -288,18 +310,20 @@ export const TransactionsPage: React.FC = () => {
                       <p className="font-body-lg text-body-lg text-text-primary font-semibold leading-tight">
                         {tx.merchant || tx.description}
                       </p>
-                      <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
-                        {tx.description}
-                      </p>
+                      {tx.description && tx.description !== (tx.merchant || tx.description) && (
+                        <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
+                          {tx.description}
+                        </p>
+                      )}
                       <p className="text-metadata text-metadata text-text-secondary mt-1">
                         {tx.category} •{' '}
-                        <span className="text-accent-insight-blue">{tx.payment_source}</span>
+                        <span className="text-accent-insight-blue">{tx.payment_source === 'Unknown/Other' ? 'Other' : tx.payment_source}</span>
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="font-body-lg text-body-lg text-text-primary font-bold">
-                      -₹{tx.amount.toLocaleString('en-IN')}
+                      -₹{formatRupees(tx.amount)}
                     </p>
                     <p className="text-metadata text-metadata text-text-secondary mt-1">
                       {tx.transaction_date}
@@ -313,6 +337,14 @@ export const TransactionsPage: React.FC = () => {
       </main>
 
       {/* Transaction Detail Sheet Modal */}
+      <AddTransactionSheet
+        isOpen={addOpen}
+        onClose={() => setAddOpen(false)}
+        onSaved={() => {
+          // Open on the newest day (which may now be today), then reload the list
+          void refreshAnchorDate().then(() => loadTransactions());
+        }}
+      />
       <TransactionDetailSheet
         isOpen={selectedTransaction !== null}
         onClose={() => setSelectedTransaction(null)}

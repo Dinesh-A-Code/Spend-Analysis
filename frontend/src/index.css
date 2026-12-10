@@ -403,7 +403,12 @@
 .press { transition: transform 0.15s ease, background-color 0.15s ease; }
 .press:active { transform: scale(0.985); }
 
+/* Bottom sheets rise from the bottom edge */
+.anim-slide-up { animation: anim-slide-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes anim-slide-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .anim-slide-up { animation: none; }
   .anim-rise, .anim-slide { opacity: 1; transform: none; animation: none; }
   .anim-fade, .bar-grow, .fill-in { animation: none; }
   .donut-sweep { animation: none; -webkit-mask-image: none; mask-image: none; }
