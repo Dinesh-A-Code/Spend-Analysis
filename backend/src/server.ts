@@ -99,7 +99,8 @@ app.use('/api', apiRoutes);
 app.use(errorHandler);
 
 // Start server
-if (process.env.NODE_ENV !== 'test') {
+// Vercel runs the exported app as a serverless function, so it must not listen.
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, '0.0.0.0', () => {
     const engine = db.isPostgres() ? 'Supabase PostgreSQL' : 'SQLite';
     console.log(`[Spend Analysis Backend] Running on port ${PORT}`);

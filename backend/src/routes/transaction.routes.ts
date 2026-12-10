@@ -7,6 +7,8 @@ const router = Router();
 router.use(authenticateToken);
 
 router.get('/', TransactionController.getTransactions);
+router.post('/import', TransactionController.importStatement);
+router.get('/statement-summary', TransactionController.getStatementSummary);
 router.get('/:id', TransactionController.getTransactionById);
 
 export default router;

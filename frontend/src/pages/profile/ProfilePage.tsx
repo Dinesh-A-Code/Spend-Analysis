@@ -1,23 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 
 /*
- * Profile panel: slides in from the left over the current screen (about 80%
- * of the width, at most 320px) with the rest of the screen dimmed. Shows the
- * user's details, account and connection shortcuts, profile editing and
- * log out. Opened from the avatar button at the top of each app screen.
+ * Profile tab (last item of the bottom navigation). Holds everything about the
+ * user and their data in one place: profile details and editing, the connected
+ * bank and statement import, data and privacy, deleting financial data, and
+ * log out.
  */
-
-interface ProfilePanelContextValue {
-  openProfile: () => void;
-}
-
-const ProfilePanelContext = createContext<ProfilePanelContextValue>({ openProfile: () => {} });
-
-export const useProfilePanel = () => useContext(ProfilePanelContext);
 
 const initialOf = (name?: string | null) => (name?.trim() ? name.trim().charAt(0).toUpperCase() : 'U');
 
@@ -27,135 +19,17 @@ export const formatMobile = (phone?: string | null) =>
 
 const rupees = (n?: number | null) => (n && n > 0 ? `₹${n.toLocaleString('en-IN')}` : '');
 
-/** The round initial button that opens the panel. */
-export const ProfileButton: React.FC<{ className?: string }> = ({ className }) => {
-  const { user } = useAuth();
-  const { openProfile } = useProfilePanel();
-  return (
-    <button
-      type="button"
-      onClick={openProfile}
-      aria-label="Open profile"
-      aria-haspopup="dialog"
-      className={
-        className ??
-        'w-10 h-10 rounded-full bg-surface-container shadow-[0_2px_10px_rgba(17,17,19,0.07)] flex items-center justify-center font-semibold text-text-primary cursor-pointer active:scale-95 transition-transform'
-      }
-    >
-      {initialOf(user?.name)}
-    </button>
-  );
-};
-
-export const ProfilePanelProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  // Content stays mounted until the slide-out finishes, so the panel never slides out empty
-  const [isRendered, setIsRendered] = useState(false);
-  const [view, setView] = useState<'main' | 'edit'>('main');
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const openProfile = useCallback(() => {
-    setView('main');
-    setNotice(null);
-    setIsRendered(true);
-    setIsOpen(true);
-  }, []);
-  const close = useCallback(() => setIsOpen(false), []);
-
-  // Back button / Escape: leave the edit form first, then close the panel
-  const goBack = useCallback(() => (view === 'edit' ? setView('main') : setIsOpen(false)), [view]);
-  useCloseOnBack(isOpen, goBack);
-
-  // The confirmation after saving disappears on its own
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 3000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') goBack();
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [isOpen, goBack]);
-
-  return (
-    <ProfilePanelContext.Provider value={{ openProfile }}>
-      {children}
-
-      {/* Dimmed screen behind the panel; tapping it closes the panel */}
-      <div
-        aria-hidden="true"
-        onClick={close}
-        className={`fixed inset-0 z-[85] bg-black/30 transition-opacity duration-300 ${
-          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      />
-
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Profile"
-        aria-hidden={!isOpen}
-        onTransitionEnd={(e) => {
-          if (e.target === e.currentTarget && !isOpen) setIsRendered(false);
-        }}
-        className={`fixed top-0 left-0 bottom-0 z-[90] w-[80vw] max-w-[320px] bg-background rounded-r-[2rem] shadow-[8px_0_40px_rgba(17,17,19,0.18)] flex flex-col transition-[transform,visibility] duration-300 ease-out ${
-          isOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'
-        }`}
-      >
-        {isRendered &&
-          (view === 'edit' ? (
-            <EditProfileView
-              onBack={() => setView('main')}
-              onSaved={() => {
-                setNotice('Profile updated');
-                setView('main');
-              }}
-            />
-          ) : (
-            <MainView notice={notice} onClose={close} onEdit={() => { setNotice(null); setView('edit'); }} />
-          ))}
-      </aside>
-    </ProfilePanelContext.Provider>
-  );
-};
-
-const PanelHeader: React.FC<{ title: string; icon: string; label: string; onClick: () => void; autoFocus?: boolean }> = ({
-  title,
-  icon,
-  label,
-  onClick,
-  autoFocus,
-}) => {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus();
-  }, [autoFocus]);
-  return (
-    <div className="flex items-center gap-3 px-5 pt-[max(env(safe-area-inset-top),1.25rem)] pb-3">
-      {icon === 'arrow_back' && (
-        <button ref={ref} type="button" onClick={onClick} aria-label={label} className="icon-btn w-10 h-10 cursor-pointer active:scale-95">
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{icon}</span>
-        </button>
-      )}
-      <h2 className="flex-1 text-headline-md font-semibold text-text-primary">{title}</h2>
-      {icon === 'close' && (
-        <button ref={ref} type="button" onClick={onClick} aria-label={label} className="icon-btn w-10 h-10 cursor-pointer active:scale-95">
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{icon}</span>
-        </button>
-      )}
-    </div>
-  );
-};
+/** Page title bar; with `onBack` it shows a back arrow (used by the edit form). */
+const PageHeader: React.FC<{ title: string; onBack?: () => void }> = ({ title, onBack }) => (
+  <header className="flex items-center gap-3 w-full px-margin-mobile py-4 max-w-xl mx-auto">
+    {onBack && (
+      <button type="button" onClick={onBack} aria-label="Back to profile" className="icon-btn w-10 h-10 cursor-pointer active:scale-95">
+        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+    )}
+    <h1 className="text-headline-lg font-semibold tracking-tight text-text-primary">{title}</h1>
+  </header>
+);
 
 const DetailRow: React.FC<{ label: string; value: string; placeholder: string }> = ({ label, value, placeholder }) => (
   <div className="flex items-baseline justify-between gap-3 py-2">
@@ -178,18 +52,35 @@ const MenuRow: React.FC<{ icon: string; label: string; onClick: () => void }> = 
   </button>
 );
 
-const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: () => void }> = ({ notice, onClose, onEdit }) => {
+const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ notice, onEdit }) => {
   const { user, accounts, refreshAccounts, logout } = useAuth();
-  // Only banks connected right now are listed; disconnected ones disappear
-  const connectedAccounts = accounts.filter((acc) => acc.consent_granted === 1);
+  // Only the bank connected right now is listed (one bank at most); an uploaded statement is not a bank
+  const connectedAccounts = accounts.filter((acc) => acc.consent_granted === 1 && acc.provider_id !== 'statement');
+  const hasStatement = accounts.some((acc) => acc.provider_id === 'statement');
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Same operation as "Revoke consent" in Settings: future access stops,
-  // stored data stays until the user deletes it.
+  // Future access stops, stored data stays until the user deletes it below.
+  const deleteFinancialData = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteFinancialData();
+      // Refresh the shared account list too, or Home keeps showing the old data
+      await refreshAccounts();
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete your financial data.');
+    } finally {
+      setDeleting(false);
+    }
+  };
   const disconnect = async (accountId: number) => {
     setBusyId(accountId);
     setConnectionError(null);
@@ -204,26 +95,22 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
     }
   };
 
-  const go = (path: string) => {
-    onClose();
-    navigate(path);
-  };
+  const go = (path: string) => navigate(path);
 
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
       await logout();
     } finally {
-      onClose();
       navigate('/login');
     }
   };
 
   return (
     <>
-      <PanelHeader title="Profile" icon="close" label="Close profile" onClick={onClose} autoFocus />
+      <PageHeader title="Profile" />
 
-      <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
+      <div className="px-margin-mobile pb-6 space-y-4 max-w-xl mx-auto w-full">
         {/* Who is signed in */}
         <div className="flex items-center gap-3">
           <span className="w-14 h-14 rounded-full bg-text-primary text-white flex items-center justify-center text-xl font-semibold shrink-0" aria-hidden="true">
@@ -300,7 +187,7 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
                       <div role="alertdialog" aria-label={`Disconnect ${acc.institution_name}?`} className="mt-2 rounded-2xl bg-surface-container-high p-3 space-y-2">
                         <p className="text-body-sm text-text-primary">
                           Disconnect {acc.institution_name}? Spend Analysis will stop receiving its transactions. Data
-                          already saved stays until you delete it in Settings.
+                          already saved stays until you delete it under Data &amp; privacy.
                         </p>
                         <div className="flex gap-2">
                           <button
@@ -332,6 +219,7 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
               {connectionError}
             </p>
           )}
+          {/* Only one bank can be connected: the button appears only when none is */}
           {connectedAccounts.length === 0 && (
             <button
               type="button"
@@ -342,11 +230,55 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
               Connect a bank account
             </button>
           )}
+
+          {/* Statement import sits right below the bank */}
+          <button
+            type="button"
+            onClick={() => go('/import-statement')}
+            className="mt-3 w-full flex items-center gap-3 rounded-2xl bg-surface-container-high px-3 py-3 text-left cursor-pointer active:scale-[0.98] transition-transform"
+          >
+            <span className="w-9 h-9 rounded-full bg-pastel-blue flex items-center justify-center shrink-0" aria-hidden="true">
+              <span className="material-symbols-outlined text-[18px] text-[#1D4ED8]">upload_file</span>
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-body-sm font-medium text-text-primary">Import bank statement</span>
+              <span className="block text-metadata text-text-secondary">
+                {hasStatement ? 'Add another CSV, Excel or PDF statement' : 'Upload an old CSV, Excel or PDF statement'}
+              </span>
+            </span>
+            <span className="material-symbols-outlined text-[18px] text-text-metadata" aria-hidden="true">chevron_right</span>
+          </button>
+        </section>
+
+        {/* Data & privacy */}
+        <section className="ui-card rounded-3xl overflow-hidden" aria-labelledby="privacy-heading">
+          <h3 id="privacy-heading" className="px-4 pt-4 pb-1 text-body-sm font-semibold text-text-primary">
+            Data &amp; privacy
+          </h3>
+          <MenuRow icon="receipt_long" label="View all transactions" onClick={() => go('/transactions')} />
+          <MenuRow icon="policy" label="Privacy policy" onClick={() => go('/privacy')} />
+          <MenuRow icon="description" label="Terms of service" onClick={() => go('/terms')} />
+        </section>
+
+        {/* Danger zone */}
+        <section className="ui-card rounded-3xl p-4" aria-labelledby="danger-heading">
+          <h3 id="danger-heading" className="text-body-sm font-semibold text-status-error">Delete financial data</h3>
+          <p className="mt-1 text-metadata text-text-secondary leading-relaxed">
+            Removes your transactions, budgets, insights and connected accounts from Spend Analysis. Your login stays, and your real bank records are not touched.
+          </p>
+          <button
+            type="button"
+            onClick={() => { setDeleteError(null); setConfirmDelete(true); }}
+            className="mt-3 w-full flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-status-error text-status-error text-body-sm font-semibold cursor-pointer active:scale-[0.98] transition-transform"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">delete_forever</span>
+            Delete financial data
+          </button>
         </section>
       </div>
 
       {/* Log out */}
-      <div className="px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] border-t border-border-subtle">
+      <div className="px-margin-mobile pb-8 max-w-xl mx-auto w-full">
         <button
           type="button"
           onClick={() => void handleLogout()}
@@ -357,6 +289,37 @@ const MainView: React.FC<{ notice: string | null; onClose: () => void; onEdit: (
           {loggingOut ? 'Logging out…' : 'Log out'}
         </button>
       </div>
+
+      {/* Delete confirmation: covers the panel, so nothing is deleted by one stray tap */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[80] bg-black/40 flex items-end justify-center" onClick={() => !deleting && setConfirmDelete(false)}>
+          <div role="alertdialog" aria-label="Delete all financial data?" onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-background rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] space-y-3">
+            <h3 className="text-body-lg font-semibold text-text-primary">Delete all financial data?</h3>
+            <p className="text-body-sm text-text-secondary leading-relaxed">
+              This permanently deletes your stored transactions, budgets, insights and connected accounts. It can't be undone.
+            </p>
+            {deleteError && <p role="alert" className="text-body-sm text-status-error">{deleteError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-full bg-surface-container text-body-sm font-medium text-text-primary cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteFinancialData()}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-full bg-status-error text-white text-body-sm font-medium cursor-pointer disabled:opacity-60"
+              >
+                {deleting ? 'Deleting…' : 'Delete everything'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
@@ -425,9 +388,9 @@ const EditProfileView: React.FC<{ onBack: () => void; onSaved: () => void }> = (
 
   return (
     <>
-      <PanelHeader title="Edit profile" icon="arrow_back" label="Back to profile" onClick={onBack} autoFocus />
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex-1 flex flex-col min-h-0" noValidate>
-        <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
+      <PageHeader title="Edit profile" onBack={onBack} />
+      <form onSubmit={(e) => void handleSubmit(e)} className="px-margin-mobile pb-8 max-w-xl mx-auto w-full" noValidate>
+        <div className="space-y-4 pb-4">
           <Field id="profile-name" label="Full name">
             <input id="profile-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required />
           </Field>
@@ -474,7 +437,7 @@ const EditProfileView: React.FC<{ onBack: () => void; onSaved: () => void }> = (
           )}
         </div>
 
-        <div className="px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] border-t border-border-subtle flex gap-3">
+        <div className="pt-3 flex gap-3">
           <button type="button" onClick={onBack} className="flex-1 py-3.5 rounded-full bg-surface-container-highest text-text-primary text-body-lg font-medium cursor-pointer">
             Cancel
           </button>
@@ -486,3 +449,37 @@ const EditProfileView: React.FC<{ onBack: () => void; onSaved: () => void }> = (
     </>
   );
 };
+
+
+export const ProfilePage: React.FC = () => {
+  const [view, setView] = useState<'main' | 'edit'>('main');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // The back button leaves the edit form first
+  useCloseOnBack(view === 'edit', () => setView('main'));
+
+  // The confirmation after saving disappears on its own
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  return (
+    <div className="flex flex-col flex-1 w-full antialiased pb-12 anim-fade">
+      {view === 'edit' ? (
+        <EditProfileView
+          onBack={() => setView('main')}
+          onSaved={() => {
+            setNotice('Profile updated');
+            setView('main');
+          }}
+        />
+      ) : (
+        <MainView notice={notice} onEdit={() => { setNotice(null); setView('edit'); }} />
+      )}
+    </div>
+  );
+};
+
+export default ProfilePage;

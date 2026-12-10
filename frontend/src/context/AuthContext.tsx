@@ -15,6 +15,8 @@ interface AuthContextType {
   token: string | null;
   accounts: ConnectedAccount[];
   hasConnectedAccount: boolean;
+  /** A real bank is connected right now (an uploaded statement does not count). Only one bank is allowed. */
+  hasConnectedBank: boolean;
   isLoading: boolean;
   isAuthenticated: boolean;
   /** True when the saved session could not be checked because the server was unreachable. */
@@ -193,6 +195,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const hasConnectedAccount = accounts.some((acc) => acc.consent_granted === 1);
+  const hasConnectedBank = accounts.some((acc) => acc.consent_granted === 1 && acc.provider_id !== 'statement');
 
   return (
     <AuthContext.Provider
@@ -201,6 +204,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         token,
         accounts,
         hasConnectedAccount,
+        hasConnectedBank,
         isLoading,
         isAuthenticated: !!user && !!token,
         connectionError,

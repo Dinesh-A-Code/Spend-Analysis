@@ -12,7 +12,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'analytics', label: 'Analytics', icon: 'insights', path: '/analytics' },
   { id: 'transactions', label: 'Transactions', icon: 'receipt_long', path: '/transactions' },
   { id: 'budget', label: 'Budget', icon: 'account_balance_wallet', path: '/budget' },
-  { id: 'settings', label: 'Settings', icon: 'settings', path: '/settings' },
+  { id: 'profile', label: 'Profile', icon: 'person', path: '/profile' },
 ];
 
 export const BottomNav: React.FC = () => {
@@ -25,7 +25,7 @@ export const BottomNav: React.FC = () => {
     if (currentPath.startsWith('/analytics')) return 'analytics';
     if (currentPath.startsWith('/transactions')) return 'transactions';
     if (currentPath.startsWith('/budget')) return 'budget';
-    if (currentPath.startsWith('/settings')) return 'settings';
+    if (currentPath.startsWith('/profile')) return 'profile';
     // AI insights page does NOT activate any primary tab as per AGENTS.md
     return '';
   };

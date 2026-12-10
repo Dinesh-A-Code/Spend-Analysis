@@ -6,7 +6,9 @@ import { EmptyDashboard } from '../../components/dashboard/EmptyDashboard.js';
 import { PaymentSourceDrillDownSheet } from '../../components/dashboard/PaymentSourceDrillDownSheet.js';
 import { SpendingLineChart } from '../../components/dashboard/SpendingLineChart.js';
 import { Amount } from '../../components/common/Amount.js';
-import { ProfileButton } from '../../components/profile/ProfilePanel.js';
+import { CATEGORY_COLORS } from '../../components/dashboard/categoryColors.js';
+import { StatementSummaryCard } from '../../components/dashboard/StatementSummaryCard.js';
+import { BellButton } from '../../components/notifications/NotificationPanel.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import type {
   Period,
@@ -15,19 +17,6 @@ import type {
   AIInsight,
   BudgetPlanComparison,
 } from '../../types/index.js';
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Food: '#EF4444',
-  Shopping: '#3B82F6',
-  Transport: '#10B981',
-  Bills: '#F59E0B',
-  Subscriptions: '#8B5CF6',
-  Entertainment: '#EC4899',
-  Health: '#14B8A6',
-  Investments: '#6366F1',
-  Education: '#F97316',
-  Other: '#8E9192',
-};
 
 export const DashboardPage: React.FC = () => {
   const { user, hasConnectedAccount, accounts } = useAuth();
@@ -187,11 +176,8 @@ export const DashboardPage: React.FC = () => {
       <main className="space-y-4 max-w-4xl mx-auto w-full">
         {/* Header panel: total for the period */}
         <section className="ui-panel mx-2 mt-2 px-4 pt-4 pb-7 text-center">
-          <div className="flex justify-between items-center">
-            <ProfileButton className="icon-btn w-12 h-12 text-body-lg font-semibold cursor-pointer active:scale-95 transition-transform" />
-            <button type="button" aria-label="Notifications" className="icon-btn w-12 h-12 active:scale-95 transition-transform cursor-pointer">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span>
-            </button>
+          <div className="flex justify-end items-center">
+            <BellButton className="icon-btn w-12 h-12 active:scale-95 transition-transform cursor-pointer" />
           </div>
           <p className="mt-2 text-body-sm text-on-surface-variant">Hello, {firstName}</p>
           <p className="mt-3 text-body-sm font-medium text-text-primary">{periodTitle}</p>
@@ -253,6 +239,8 @@ export const DashboardPage: React.FC = () => {
         </section>
 
         <div className="px-margin-mobile space-y-4">
+          <StatementSummaryCard />
+
           {/* Where you paid */}
           <section aria-label="Where you paid" className="flex overflow-x-auto gap-3 no-scrollbar -mx-margin-mobile px-margin-mobile scroll-px-margin-mobile snap-x py-3 -my-3">
             {visibleSources.map((s) => {

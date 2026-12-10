@@ -33,6 +33,8 @@ export interface ConnectedAccount {
   consent_granted: number;
   consent_id: string;
   consent_expiry: string;
+  /** 'statement' marks the hidden account that holds an uploaded bank statement; anything else is a real bank. */
+  provider_id?: string;
   created_at: string;
 }
 
@@ -158,3 +160,14 @@ export interface AIInsight {
 }
 
 
+
+export interface StatementSummary {
+  transactionCount: number;
+  startDate: string;
+  endDate: string;
+  totalSpent: number;
+  totalIncome: number;
+  categories: Array<{ category: Category; amount: number; count: number; percent: number }>;
+  topMerchants: Array<{ merchant: string; amount: number; count: number }>;
+  monthly: Array<{ month: string; spent: number }>;
+}

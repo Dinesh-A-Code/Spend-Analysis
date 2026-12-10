@@ -12,6 +12,7 @@ import type {
   User,
   AnalyticsSummary,
   MonthlyTrendItem,
+  StatementSummary,
 } from '../types/index.js';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
@@ -256,6 +257,34 @@ class ApiService {
       message: string;
     }>('/user/financial-data', {
       method: 'DELETE',
+    });
+  }
+
+  // --- Uploaded bank statements ---
+
+  /** Sends statement rows in small batches; resolves with the combined counts. */
+  public async importStatement(
+    transactions: Array<{ date: string; description: string; amount: number; type: 'Debit' | 'Credit'; occurrence: number }>,
+    onProgress?: (done: number, total: number) => void
+  ): Promise<{ insertedCount: number; skippedDuplicates: number; invalidRows: number }> {
+    const BATCH = 300;
+    const total = { insertedCount: 0, skippedDuplicates: 0, invalidRows: 0 };
+    for (let i = 0; i < transactions.length; i += BATCH) {
+      const part = await this.request<typeof total>('/transactions/import', {
+        method: 'POST',
+        body: JSON.stringify({ transactions: transactions.slice(i, i + BATCH) }),
+      });
+      total.insertedCount += part.insertedCount;
+      total.skippedDuplicates += part.skippedDuplicates;
+      total.invalidRows += part.invalidRows;
+      onProgress?.(Math.min(i + BATCH, transactions.length), transactions.length);
+    }
+    return total;
+  }
+
+  public async getStatementSummary(): Promise<{ summary: StatementSummary | null }> {
+    return this.request<{ summary: StatementSummary | null }>('/transactions/statement-summary', {
+      method: 'GET',
     });
   }
 

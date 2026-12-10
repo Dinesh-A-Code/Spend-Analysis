@@ -8,7 +8,8 @@ import { AnalyticsService } from '../services/analytics.service.js';
 import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
-import { clientErrorMessage } from '../utils/errors.js';
+import { clientErrorMessage, BankAlreadyConnectedError } from '../utils/errors.js';
+import { StatementImportService, deriveMerchant, detectPaymentSource } from '../services/statementImport.service.js';
 import jwt from 'jsonwebtoken';
 import { type Response } from 'express';
 import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth.middleware.js';
@@ -137,7 +138,18 @@ async function runTestSuite(): Promise<void> {
     assert(accounts[0].consent_granted === 1, 'AccountService initial account has consent_granted = 1');
     assert(accounts[0].consent_id.startsWith('CNS-MOCK'), 'AccountService consent_id is formatted properly');
 
-    // Connect ICICI Bank for user 1
+    // One bank per user: user 1 already has a bank, so a second connection is refused
+    let secondBankRefused = false;
+    try {
+      await AccountService.connectMockAccount(1, 'ICICI Bank');
+    } catch (e) {
+      secondBankRefused = e instanceof BankAlreadyConnectedError;
+    }
+    assert(secondBankRefused, 'AccountService refuses a second bank while one is already connected');
+
+    // Once the first bank is disconnected, a different one can be connected
+    const firstBank = accounts[0];
+    await AccountService.revokeConsent(1, firstBank.id);
     const iciciAccount = await AccountService.connectMockAccount(1, 'ICICI Bank');
     assert(iciciAccount.institution_name.includes('ICICI Bank'), 'AccountService.connectMockAccount connects ICICI Bank');
     assert(iciciAccount.consent_granted === 1, 'AccountService.connectMockAccount sets consent_granted = 1');
@@ -150,6 +162,8 @@ async function runTestSuite(): Promise<void> {
     // Revoke Consent
     const revoked = await AccountService.revokeConsent(1, iciciAccount.id);
     assert(revoked.consent_granted === 0, 'AccountService.revokeConsent sets consent_granted = 0');
+    // Put user 1's original bank back so later tests see the seeded state
+    await db.query('UPDATE connected_accounts SET consent_granted = 1 WHERE id = $1', [firstBank.id]);
 
     // Verify revoking consent does NOT delete financial data (user 1 still has 18 transactions)
     const user1TxAfterRevokeRow = await db.queryOne<{ c: number }>('SELECT COUNT(*) as c FROM transactions WHERE user_id = $1', [1]);
@@ -492,6 +506,61 @@ async function runTestSuite(): Promise<void> {
     assert(cleared.phone === null, 'Mobile number can be removed');
   } catch (err) {
     assert(false, 'Profile editing tests failed', (err as Error).message);
+  }
+
+
+  // -------------------------------------------------------------
+  // STATEMENT IMPORT
+  // -------------------------------------------------------------
+  console.log('\n--- Statement Import ---');
+  try {
+    assert(deriveMerchant('UPI/DR/412345678901/SWIGGY/YESB/swiggy@yesb/Payment') === 'SWIGGY', 'deriveMerchant reads the merchant from a slash-style UPI narration');
+    assert(deriveMerchant('UPI-ZOMATO-zomato@ybl-YESB0YBLUPI-412345-UPI') === 'ZOMATO', 'deriveMerchant reads the merchant from a dash-style UPI narration');
+    assert(deriveMerchant('12345678') === 'Statement transaction', 'deriveMerchant falls back when there is no readable name');
+    assert(detectPaymentSource('UPI-RAVI-ravi@ybl-YESB') === 'PhonePe', 'detectPaymentSource recognises a PhonePe handle');
+
+    const stmtUser = await AuthService.signup({ name: 'Statement User', email: 'statement.user@finance.in', password: 'mypassword123', phone: '9876543210' });
+    const uid = stmtUser.user.id;
+    assert((await StatementImportService.getSummary(uid)) === null, 'Summary is null before any statement is uploaded');
+
+    const rows = [
+      { date: '2025-04-03', description: 'UPI/DR/1/SWIGGY/YESB/swiggy@yesb/Payment', amount: 450, type: 'Debit' as const, occurrence: 0 },
+      { date: '2025-04-03', description: 'UPI/DR/1/SWIGGY/YESB/swiggy@yesb/Payment', amount: 450, type: 'Debit' as const, occurrence: 1 },
+      { date: '2025-04-10', description: 'AMAZON PAY INDIA', amount: 1299.5, type: 'Debit' as const, occurrence: 0 },
+      { date: '2025-05-01', description: 'SALARY ACME CORP', amount: 50000, type: 'Credit' as const, occurrence: 0 },
+      { date: '2025-13-45', description: 'bad date', amount: 10, type: 'Debit' as const },
+      { date: '2025-05-02', description: 'negative', amount: -5, type: 'Debit' as const }
+    ];
+    const first = await StatementImportService.importRows(uid, rows);
+    assert(first.insertedCount === 4, 'Import inserts valid rows, including two identical same-day purchases', `inserted ${first.insertedCount}`);
+    assert(first.invalidRows === 2, 'Import counts rows with a bad date or non-positive amount as invalid', `invalid ${first.invalidRows}`);
+
+    const again = await StatementImportService.importRows(uid, rows);
+    assert(again.insertedCount === 0 && again.skippedDuplicates === 4, 'Uploading the same statement twice does not duplicate transactions', `inserted ${again.insertedCount}, skipped ${again.skippedDuplicates}`);
+
+    const summary = await StatementImportService.getSummary(uid);
+    assert(summary !== null && summary.transactionCount === 4, 'Summary counts the imported transactions');
+    assert(summary !== null && Math.abs(summary.totalSpent - 2199.5) < 0.001, 'Summary totals debits only', `spent ${summary?.totalSpent}`);
+    assert(summary !== null && summary.totalIncome === 50000, 'Summary totals credits as income');
+    assert(summary !== null && summary.categories.some((c) => c.category === 'Food' && c.amount === 900), 'Summary groups Swiggy spending under Food');
+    assert(summary !== null && summary.categories.some((c) => c.category === 'Shopping'), 'Summary groups Amazon spending under Shopping');
+    assert(summary !== null && summary.startDate === '2025-04-03' && summary.endDate === '2025-05-01', 'Summary reports the statement date range');
+    assert(summary !== null && summary.monthly.length === 1 && summary.monthly[0].month === '2025-04', 'Summary lists only months that have spending');
+
+    // An uploaded statement is not a bank: a user can still connect one bank afterwards, but only one
+    const bankAfterStatement = await AccountService.connectMockAccount(uid, 'HDFC Bank');
+    assert(bankAfterStatement.consent_granted === 1, 'A user with only an uploaded statement can connect a bank');
+    let secondRefused = false;
+    try { await AccountService.connectMockAccount(uid, 'ICICI Bank'); } catch (e) { secondRefused = e instanceof BankAlreadyConnectedError; }
+    assert(secondRefused, 'A second bank is refused even when a statement is also uploaded');
+
+    const accts = (await AccountService.getAccounts(uid)).filter((a) => a.provider_id === 'statement');
+    assert(accts.length === 1 && accts[0].provider_id === 'statement' && accts[0].consent_granted === 1, 'Import creates a single active statement account');
+    let syncRejected = false;
+    try { await AccountService.syncAccountData(uid, accts[0].id); } catch { syncRejected = true; }
+    assert(syncRejected, 'A statement account cannot be synced like a bank connection');
+  } catch (err) {
+    assert(false, 'Statement import tests failed', (err as Error).message);
   }
 
   console.log('\n========================================');

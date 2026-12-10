@@ -20,3 +20,10 @@ export function clientErrorMessage(error: unknown, fallback: string): string {
   console.error('[Internal error]', error);
   return fallback;
 }
+
+/** Thrown when a user tries to connect a second bank. Their one connected bank must be disconnected first. */
+export class BankAlreadyConnectedError extends Error {
+  constructor() {
+    super('You already have a bank connected. Disconnect it first to connect a different one.');
+  }
+}

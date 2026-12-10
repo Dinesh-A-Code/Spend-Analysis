@@ -115,11 +115,17 @@ export async function runFullE2EQASuite(): Promise<boolean> {
     const bobTxCount = Number(bobTxRow?.c ?? 0);
     assert(bobTxCount === 18, `2.5 Sandbox transactions ingested upon authorized connection (Got: ${bobTxCount})`);
 
-    // 2.6 Repeat connection idempotency check (connecting second bank does NOT duplicate existing transactions)
-    await AccountService.connectMockAccount(userBob.user.id, 'ICICI Bank');
+    // 2.6 One bank per user: a second connection is refused and does NOT duplicate existing transactions
+    let secondBankRefused = false;
+    try {
+      await AccountService.connectMockAccount(userBob.user.id, 'ICICI Bank');
+    } catch {
+      secondBankRefused = true;
+    }
+    assert(secondBankRefused, '2.6a A second bank cannot be connected while one is already connected');
     const bobTxAfterSecondRow = await db.queryOne<{ c: number }>('SELECT COUNT(*) as c FROM transactions WHERE user_id = $1', [userBob.user.id]);
     const bobTxCountAfterSecond = Number(bobTxAfterSecondRow?.c ?? 0);
-    assert(bobTxCountAfterSecond === 18, '2.6 Repeated connection attempts do not duplicate transactions (idempotent)');
+    assert(bobTxCountAfterSecond === 18, '2.6 A refused second connection does not duplicate transactions');
   } catch (err) {
     assert(false, '2. Account Connection QA failed', (err as Error).message);
   }

@@ -3,7 +3,7 @@ import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AccountService } from '../services/account.service.js';
 import { AAProviderRegistry } from '../services/aa/registry.js';
 import { type AAProviderType } from '../services/aa/types.js';
-import { clientErrorMessage } from '../utils/errors.js';
+import { clientErrorMessage, BankAlreadyConnectedError } from '../utils/errors.js';
 
 export class AccountController {
   public static async getAccounts(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -65,6 +65,10 @@ export class AccountController {
         }
       });
     } catch (error) {
+      if (error instanceof BankAlreadyConnectedError) {
+        res.status(409).json({ success: false, error: error.message });
+        return;
+      }
       res.status(500).json({
         success: false,
         error: clientErrorMessage(error, 'Failed to connect financial institution.')
@@ -95,6 +99,10 @@ export class AccountController {
         }
       });
     } catch (error) {
+      if (error instanceof BankAlreadyConnectedError) {
+        res.status(409).json({ success: false, error: error.message });
+        return;
+      }
       res.status(500).json({
         success: false,
         error: clientErrorMessage(error, 'Failed to connect financial institution.')

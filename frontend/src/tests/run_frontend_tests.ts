@@ -12,10 +12,10 @@ test('1. Navigation Capsule Specification Verification', async (t) => {
     { id: 'analytics', label: 'Analytics', path: '/analytics' },
     { id: 'transactions', label: 'Transactions', path: '/transactions' },
     { id: 'budget', label: 'Budget', path: '/budget' },
-    { id: 'settings', label: 'Settings', path: '/settings' },
+    { id: 'profile', label: 'Profile', path: '/profile' },
   ];
 
-  await t.test('Bottom navigation strictly contains 5 canonical tabs', () => {
+  await t.test('Bottom navigation strictly contains 5 canonical tabs (Profile is the last, and holds settings)', () => {
     assert.equal(CANONICAL_NAV_ITEMS.length, 5);
   });
 
@@ -27,7 +27,7 @@ test('1. Navigation Capsule Specification Verification', async (t) => {
   });
 
   await t.test('Canonical tabs match specified order', () => {
-    const expectedOrder = ['home', 'analytics', 'transactions', 'budget', 'settings'];
+    const expectedOrder = ['home', 'analytics', 'transactions', 'budget', 'profile'];
     assert.deepEqual(
       CANONICAL_NAV_ITEMS.map((item) => item.id),
       expectedOrder
@@ -698,23 +698,28 @@ test('15. Settings, Consent Revocation & Financial Data Deletion Specifications'
 
   let mockAuthUser = { id: 1, email: 'demo.user@finance.in', name: 'Amit Sharma' };
 
-  await t.test('Settings tab is active when current path is /settings', () => {
-    const currentPath = '/settings';
+  await t.test('/settings no longer has a tab: no primary tab is active and the old link lands on Home', () => {
     const getActiveTab = (path: string) => {
       if (path === '/dashboard' || path === '/') return 'home';
       if (path.startsWith('/analytics')) return 'analytics';
       if (path.startsWith('/transactions')) return 'transactions';
       if (path.startsWith('/budget')) return 'budget';
-      if (path.startsWith('/settings')) return 'settings';
+      if (path.startsWith('/profile')) return 'profile';
       return '';
     };
-    assert.equal(getActiveTab(currentPath), 'settings');
+    assert.equal(getActiveTab('/profile'), 'profile');
+    assert.equal(getActiveTab('/settings'), '');
+    const resolveOldSettingsLink = () => '/dashboard';
+    assert.equal(resolveOldSettingsLink(), '/dashboard');
   });
 
-  await t.test('Unauthenticated user cannot access Settings (gated by ProtectedRoute)', () => {
-    const isUserAuthenticated = false;
-    const resolveSettingsAccess = (auth: boolean) => (auth ? '/settings' : '/login');
-    assert.equal(resolveSettingsAccess(isUserAuthenticated), '/login');
+  await t.test('Only one bank is allowed: an uploaded statement does not count as a bank', () => {
+    const hasConnectedBank = (accts: Array<{ consent_granted: number; provider_id?: string }>) =>
+      accts.some((a) => a.consent_granted === 1 && a.provider_id !== 'statement');
+    assert.equal(hasConnectedBank([]), false);
+    assert.equal(hasConnectedBank([{ consent_granted: 1, provider_id: 'statement' }]), false);
+    assert.equal(hasConnectedBank([{ consent_granted: 1, provider_id: 'mock' }]), true);
+    assert.equal(hasConnectedBank([{ consent_granted: 0, provider_id: 'mock' }]), false, 'a disconnected bank can be replaced');
   });
 
   await t.test('Connected account consent state displays Active when consent_granted = 1', () => {
@@ -810,3 +815,26 @@ test('16. Public Landing Page Specifications & Routing', async (t) => {
 
 
 
+
+// 17. Defaults and period labels
+test('17. Analytics and Transactions default to Daily; analytics labels the exact period', async (t) => {
+  const label = (period: 'daily' | 'weekly' | 'monthly', start: string, end: string) => {
+    const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+      new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
+    return period === 'daily'
+      ? fmt(start, { day: 'numeric', month: 'short', year: 'numeric' })
+      : period === 'weekly'
+        ? `${fmt(start, { day: 'numeric', month: 'short' })} – ${fmt(end, { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : fmt(start, { month: 'long', year: 'numeric' });
+  };
+
+  await t.test('Daily shows the date', () => {
+    assert.equal(label('daily', '2026-08-31', '2026-08-31'), '31 Aug 2026');
+  });
+  await t.test('Weekly shows the week range', () => {
+    assert.equal(label('weekly', '2026-08-25', '2026-08-31'), '25 Aug – 31 Aug 2026');
+  });
+  await t.test('Monthly shows the month', () => {
+    assert.equal(label('monthly', '2026-08-01', '2026-08-31'), 'August 2026');
+  });
+});

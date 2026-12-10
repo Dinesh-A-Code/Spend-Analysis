@@ -1,5 +1,6 @@
 import { db } from '../db/database.js';
 import { type ConnectedAccount, type AccountType } from '../types/index.js';
+import { BankAlreadyConnectedError } from '../utils/errors.js';
 import { AAProviderRegistry } from './aa/registry.js';
 import { AAIngestionService } from './aa/ingestion.service.js';
 import { type AAProviderType, type IngestionResult } from './aa/types.js';
@@ -46,6 +47,16 @@ export class AccountService {
     institutionName: string,
     providerType?: AAProviderType
   ): Promise<ConnectedAccount> {
+    // One bank per user. An uploaded statement is not a bank, and a disconnected bank no longer counts.
+    const activeBank = await db.queryOne<{ c: number }>(
+      `SELECT COUNT(*) AS c FROM connected_accounts
+       WHERE user_id = $1 AND consent_granted = 1 AND provider_id <> 'statement'`,
+      [userId]
+    );
+    if (Number(activeBank?.c ?? 0) > 0) {
+      throw new BankAlreadyConnectedError();
+    }
+
     const provider = AAProviderRegistry.getProvider(providerType);
 
     // 1. Create Consent Artifact via AA Provider
@@ -147,6 +158,10 @@ export class AccountService {
     const account = await this.getAccountById(userId, accountId);
     if (!account) {
       throw new Error('Connected account not found.');
+    }
+
+    if (account.provider_id === 'statement') {
+      throw new Error('An uploaded statement cannot be synced. Upload a newer statement instead.');
     }
 
     if (account.consent_granted !== 1) {

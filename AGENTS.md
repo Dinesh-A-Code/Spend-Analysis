@@ -191,8 +191,10 @@ Use the exact values/tokens present in the design references where available. Th
 Primary app navigation:
 
 ```text
-Home | Analytics | Transactions | Budget | Settings
+Home | Analytics | Transactions | Budget | Profile
 ```
+
+There is no separate Settings tab and no avatar button in the top bars. Profile is the last tab and holds profile details, the connected bank (one at most), statement import, data & privacy, deleting financial data and log out. The bell in each top bar opens the Notifications panel, which slides in from the right and covers 80% of the screen.
 
 There is NO primary "AI Insights" navigation item.
 
@@ -205,7 +207,7 @@ Rules:
 - Inactive tabs use simple gray icons and labels.
 - Only the current primary section changes active state.
 - On the dedicated AI Insights screen, no primary nav item should be treated as an AI Insights tab.
-- Settings screen: Settings is active.
+- Profile: Profile is active.
 - Dashboard: Home is active.
 - Analytics: Analytics is active.
 - Transactions: Transactions is active.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 
 const INSTITUTIONS = [
@@ -10,7 +10,7 @@ const INSTITUTIONS = [
 ];
 
 export const ConnectAccountPage: React.FC = () => {
-  const { onboardingState, setOnboardingState } = useAuth();
+  const { onboardingState, setOnboardingState, hasConnectedBank } = useAuth();
   const [selectedInstitution, setSelectedInstitution] = useState(
     onboardingState.selectedInstitution || 'ICICI Bank'
   );
@@ -35,6 +35,9 @@ export const ConnectAccountPage: React.FC = () => {
   const handleSkip = () => {
     navigate('/dashboard');
   };
+
+  // Only one bank can be connected; with one already linked there is nothing to do here
+  if (hasConnectedBank) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="bg-background text-on-surface min-h-screen flex flex-col font-body-sm antialiased selection:bg-accent-insight-blue selection:text-white pb-[160px] md:pb-[140px]">
@@ -147,6 +150,22 @@ export const ConnectAccountPage: React.FC = () => {
             })}
           </div>
         </section>
+
+        {/* Old statement upload */}
+        <button
+          type="button"
+          onClick={() => navigate('/import-statement')}
+          className="ui-card p-4 flex items-center gap-4 text-left w-full hover:bg-surface-container-low active:scale-[0.99] transition cursor-pointer"
+        >
+          <span className="w-12 h-12 rounded-xl bg-pastel-blue flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-accent-insight-blue" aria-hidden="true">upload_file</span>
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block font-body-lg text-body-lg text-text-primary font-medium">Upload an old bank statement</span>
+            <span className="block font-body-sm text-body-sm text-text-secondary">See your past spending sorted by category. CSV, Excel or PDF.</span>
+          </span>
+          <span className="material-symbols-outlined text-text-secondary" aria-hidden="true">chevron_right</span>
+        </button>
       </main>
 
       {/* Bottom Actions Container */}
@@ -166,10 +185,10 @@ export const ConnectAccountPage: React.FC = () => {
             onClick={handleSkip}
             className="font-body-sm text-body-sm text-text-primary font-medium hover:opacity-80 transition-colors py-1 cursor-pointer"
           >
-            Skip for now
+            Skip, start from scratch
           </button>
           <p className="font-metadata text-metadata text-text-metadata">
-            You can connect an account later from the app.
+            You can connect an account or upload a statement later from Settings.
           </p>
         </div>
 

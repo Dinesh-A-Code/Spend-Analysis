@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
-import { ProfileButton } from '../../components/profile/ProfilePanel.js';
+import { BellButton } from '../../components/notifications/NotificationPanel.js';
+import { AnimatedNumber } from '../../components/common/AnimatedNumber.js';
+import { CoverflowPicker } from '../../components/common/CoverflowPicker.js';
+import { usePeriodPicker } from '../../services/usePeriodPicker.js';
 import type {
   Period,
   UPISpendingAnalysisResponse,
@@ -28,35 +31,57 @@ const CATEGORY_COLORS: Record<string, string> = {
 
 export const AnalyticsPage: React.FC = () => {
   const navigate = useNavigate();
-  const [period, setPeriod] = useState<Period>('monthly');
+  const [period, setPeriod] = useState<Period>('daily');
   const [analyticsData, setAnalyticsData] = useState<UPISpendingAnalysisResponse | null>(null);
   const [trends, setTrends] = useState<MonthlyTrendItem[]>([]);
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate } = usePeriodPicker(period, ANCHOR_DATE);
+  const latestRequest = useRef(0);
+
 
   const loadAnalytics = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     try {
       setIsLoading(true);
       const [upiRes, trendsRes, insightsRes] = await Promise.all([
-        api.getUPIAnalysis(period, ANCHOR_DATE),
+        api.getUPIAnalysis(period, anchorDate),
         api.getTrends(),
         api.getInsights(),
       ]);
 
+      // A slower, older answer must not overwrite the date the user has since moved to
+      if (requestId !== latestRequest.current) return;
       setAnalyticsData(upiRes);
       setTrends(trendsRes.trends || []);
       setInsights(insightsRes.insights.filter((i) => !i.is_dismissed));
     } catch {
       // Graceful error fallback
     } finally {
-      setIsLoading(false);
+      if (requestId === latestRequest.current) setIsLoading(false);
     }
-  }, [period]);
+  }, [period, anchorDate]);
 
   useEffect(() => {
     loadAnalytics();
   }, [loadAnalytics]);
+
+  // The exact day, week or month the numbers are for, taken from the dates the API used
+  const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+    new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' });
+  const rangeStart = analyticsData?.startDate;
+  const rangeEnd = analyticsData?.endDate;
+  const periodLabel = !rangeStart || !rangeEnd
+    ? ''
+    : period === 'daily'
+      ? fmt(rangeStart, { day: 'numeric', month: 'short', year: 'numeric' })
+      : period === 'weekly'
+        ? `${fmt(rangeStart, { day: 'numeric', month: 'short' })} – ${fmt(rangeEnd, { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : fmt(rangeStart, { month: 'long', year: 'numeric' });
+
+  // Entrance order for the cards: each one rises in a little after the previous
+  const step = (i: number) => ({ ['--i' as string]: i }) as React.CSSProperties;
 
   const totalSpending = analyticsData?.total_spending ?? 0;
   const upiSources = analyticsData?.upi_source_breakdown ?? {
@@ -114,7 +139,9 @@ export const AnalyticsPage: React.FC = () => {
   // run comparisons only when a valid previous-month comparison exists).
   const monthOverMonthPct = ((): number | null => {
     if (period !== 'monthly') return null;
-    const anchor = new Date(`${ANCHOR_DATE}T00:00:00`);
+    // No comparison for a month that has not happened yet
+    if (anchorDate > ANCHOR_DATE) return null;
+    const anchor = new Date(`${anchorDate}T00:00:00`);
     const curYear = anchor.getFullYear();
     const curMonth = anchor.getMonth() + 1;
     const prevYear = curMonth === 1 ? curYear - 1 : curYear;
@@ -170,20 +197,13 @@ export const AnalyticsPage: React.FC = () => {
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <ProfileButton />
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
               Spend Analysis
             </h1>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="w-10 h-10 rounded-full flex items-center justify-center bg-surface-container border border-border-subtle text-on-surface scale-95 active:scale-90 transition-transform cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-xl">notifications</span>
-        </button>
+        <BellButton />
       </header>
 
       <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-7xl mx-auto space-y-6 w-full">
@@ -215,23 +235,34 @@ export const AnalyticsPage: React.FC = () => {
           })}
         </div>
 
+        <CoverflowPicker
+          items={pickerItems}
+          selectedIndex={pickerIndex}
+          onChange={setPickerIndex}
+          ariaLabel={period === 'daily' ? 'Choose a day' : period === 'weekly' ? 'Choose a week' : 'Choose a month'}
+        />
+
         {isLoading && !analyticsData ? (
-          <div className="flex flex-col items-center justify-center min-h-[40vh] gap-3 text-text-secondary">
-            <span className="material-symbols-outlined text-4xl animate-spin text-accent-insight-blue">
-              progress_activity
-            </span>
-            <p className="text-body-sm">Calculating analytics...</p>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5" role="status" aria-label="Calculating analytics">
+            <div className="skeleton h-28 rounded-3xl md:col-span-12" />
+            <div className="skeleton h-64 rounded-3xl md:col-span-6" />
+            <div className="skeleton h-64 rounded-3xl md:col-span-6" />
+            <div className="skeleton h-48 rounded-3xl md:col-span-7" />
+            <div className="skeleton h-48 rounded-3xl md:col-span-5" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div
+            key={`${analyticsData?.startDate}-${analyticsData?.endDate}`}
+            className={`grid grid-cols-1 md:grid-cols-12 gap-5 transition-opacity duration-200 ${isLoading ? 'opacity-60' : ''}`}
+          >
             {/* Total Spent Overview Card */}
-            <div className="ui-card col-span-1 md:col-span-12 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="ui-card col-span-1 md:col-span-12 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 anim-rise" style={step(0)}>
               <div>
                 <h3 className="font-body-sm text-body-sm text-on-surface-variant mb-1">
-                  Total spent
+                  Total spent{periodLabel ? ` · ${periodLabel}` : ''}
                 </h3>
                 <div className="font-display-currency-mobile md:font-display-currency text-display-currency-mobile md:text-display-currency font-bold text-on-surface">
-                  ₹{totalSpending.toLocaleString('en-IN')}
+                  ₹<AnimatedNumber value={totalSpending} />
                 </div>
               </div>
               {monthOverMonthPct !== null && (
@@ -258,19 +289,22 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Category Breakdown Donut */}
-            <div className="ui-card col-span-1 md:col-span-6 p-6">
+            <div className="ui-card col-span-1 md:col-span-6 p-6 anim-rise" style={step(1)}>
               <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-6">
                 Where your money went
               </h3>
               <div className="flex flex-col sm:flex-row items-center gap-6">
-                <div
-                  className="w-36 h-36 rounded-full flex items-center justify-center shrink-0 shadow-sm relative"
-                  style={{ background: `conic-gradient(${gradientString})` }}
-                >
-                  <div className="w-24 h-24 bg-surface-container-low rounded-full flex items-center justify-center border border-border-subtle">
+                <div className="w-36 h-36 shrink-0 relative">
+                  <div
+                    className="donut-sweep absolute inset-0 rounded-full shadow-sm"
+                    style={{ background: `conic-gradient(${gradientString})` }}
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-24 h-24 bg-surface-container-low rounded-full flex items-center justify-center border border-border-subtle anim-fade">
                     <span className="font-headline-md text-headline-md font-bold text-on-surface">
                       100%
                     </span>
+                  </div>
                   </div>
                 </div>
 
@@ -278,13 +312,14 @@ export const AnalyticsPage: React.FC = () => {
                   {categoriesEntries.length === 0 ? (
                     <p className="text-body-sm text-text-secondary">No category expenses found.</p>
                   ) : (
-                    categoriesEntries.map(([cat, amount]) => {
+                    categoriesEntries.map(([cat, amount], idx) => {
                       const color = CATEGORY_COLORS[cat] || '#8E9192';
                       const pctFormatted = formatPercentage(amount, totalCatSpend);
                       return (
                         <div
                           key={cat}
-                          className="flex justify-between items-center text-body-sm font-body-sm"
+                          className="flex justify-between items-center text-body-sm font-body-sm anim-slide"
+                          style={step(idx)}
                         >
                           <div className="flex items-center gap-2.5">
                             <div
@@ -305,7 +340,7 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Spending Trend (Accurate Multi-Month Trend Bars) */}
-            <div className="ui-card col-span-1 md:col-span-6 p-6 flex flex-col">
+            <div className="ui-card col-span-1 md:col-span-6 p-6 flex flex-col anim-rise" style={step(2)}>
               <div className="flex justify-between items-center mb-6">
                 <h3 className="font-headline-md text-headline-md font-semibold text-text-primary">
                   Spending trend
@@ -334,12 +369,12 @@ export const AnalyticsPage: React.FC = () => {
                         </span>
                         <div className="w-full h-32 flex items-end justify-center">
                           <div
-                            className={`w-full max-w-[40px] rounded-t-md transition-all duration-300 ${
+                            className={`bar-grow w-full max-w-[40px] rounded-t-md transition-all duration-300 ${
                               isLatest
                                 ? 'bg-accent-insight-blue hover:opacity-90'
                                 : 'bg-surface-container-high hover:bg-surface-bright'
                             }`}
-                            style={{ height: `${heightPct}%` }}
+                            style={{ height: `${heightPct}%`, ['--i' as string]: idx }}
                             title={`${monthName}: ₹${expenseVal.toLocaleString('en-IN')}`}
                           />
                         </div>
@@ -358,34 +393,45 @@ export const AnalyticsPage: React.FC = () => {
             </div>
 
             {/* Categories Comparison List */}
-            <div className="ui-card col-span-1 md:col-span-7 p-6">
+            <div className="ui-card col-span-1 md:col-span-7 p-6 anim-rise" style={step(3)}>
               <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-4">
                 Categories
               </h3>
               <div className="space-y-3">
-                {categoriesEntries.map(([cat, amount]) => (
+                {categoriesEntries.map(([cat, amount], idx) => (
                   <div
                     key={cat}
-                    className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors"
+                    className="press flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high anim-slide"
+                    style={step(idx)}
                   >
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-center gap-3.5 flex-1 min-w-0">
                       <div className="w-10 h-10 rounded-full bg-surface-container-low border border-border-subtle flex items-center justify-center text-text-primary">
                         <span className="material-symbols-outlined text-lg">
                           {getCategoryIcon(cat)}
                         </span>
                       </div>
-                      <div>
+                      <div className="flex-1 min-w-0">
                         <p className="font-body-lg text-body-lg text-text-primary font-medium">
                           {cat}
                         </p>
                         <p className="font-body-sm text-body-sm text-text-secondary">
                           {totalSpending > 0 ? ((amount / totalSpending) * 100).toFixed(1) : '0.0'}% of spending
                         </p>
+                        <div className="mt-1.5 h-1 rounded-full bg-surface-container-highest overflow-hidden">
+                          <div
+                            className="fill-in h-full rounded-full"
+                            style={{
+                              width: `${totalSpending > 0 ? Math.max(2, (amount / totalSpending) * 100) : 0}%`,
+                              background: CATEGORY_COLORS[cat] || '#8E9192',
+                              ['--i' as string]: idx,
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="font-body-lg text-body-lg font-semibold text-text-primary">
-                        ₹{amount.toLocaleString('en-IN')}
+                        ₹<AnimatedNumber value={amount} />
                       </p>
                     </div>
                   </div>
@@ -395,34 +441,34 @@ export const AnalyticsPage: React.FC = () => {
 
             {/* Payment Source Breakdown */}
             <div className="col-span-1 md:col-span-5 space-y-5">
-              <div className="ui-card p-6">
+              <div className="ui-card p-6 anim-rise" style={step(4)}>
                 <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-4">
                   By payment source
                 </h3>
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3.5 border-l-4 border-accent-insight-blue bg-surface-container rounded-r-xl">
+                  <div className="press anim-slide flex items-center justify-between p-3.5 border-l-4 border-accent-insight-blue bg-surface-container rounded-r-xl" style={step(0)}>
                     <span className="font-body-lg text-body-lg text-on-surface">Google Pay</span>
                     <span className="font-body-lg text-body-lg font-semibold text-on-surface">
-                      ₹{upiSources['Google Pay'].toLocaleString('en-IN')}
+                      ₹<AnimatedNumber value={upiSources['Google Pay']} />
                     </span>
                   </div>
-                  <div className="flex items-center justify-between p-3.5 border-l-4 border-accent-insight-purple bg-surface-container rounded-r-xl">
+                  <div className="press anim-slide flex items-center justify-between p-3.5 border-l-4 border-accent-insight-purple bg-surface-container rounded-r-xl" style={step(1)}>
                     <span className="font-body-lg text-body-lg text-on-surface">PhonePe</span>
                     <span className="font-body-lg text-body-lg font-semibold text-on-surface">
-                      ₹{upiSources['PhonePe'].toLocaleString('en-IN')}
+                      ₹<AnimatedNumber value={upiSources['PhonePe']} />
                     </span>
                   </div>
-                  <div className="flex items-center justify-between p-3.5 border-l-4 border-status-success bg-surface-container rounded-r-xl">
+                  <div className="press anim-slide flex items-center justify-between p-3.5 border-l-4 border-status-success bg-surface-container rounded-r-xl" style={step(2)}>
                     <span className="font-body-lg text-body-lg text-on-surface">Paytm</span>
                     <span className="font-body-lg text-body-lg font-semibold text-on-surface">
-                      ₹{upiSources['Paytm'].toLocaleString('en-IN')}
+                      ₹<AnimatedNumber value={upiSources['Paytm']} />
                     </span>
                   </div>
                   {upiSources['Unknown/Other'] > 0 && (
-                    <div className="flex items-center justify-between p-3.5 border-l-4 border-outline bg-surface-container rounded-r-xl">
+                    <div className="press anim-slide flex items-center justify-between p-3.5 border-l-4 border-outline bg-surface-container rounded-r-xl" style={step(3)}>
                       <span className="font-body-lg text-body-lg text-on-surface">Unknown/Other</span>
                       <span className="font-body-lg text-body-lg font-semibold text-on-surface">
-                        ₹{upiSources['Unknown/Other'].toLocaleString('en-IN')}
+                        ₹<AnimatedNumber value={upiSources['Unknown/Other']} />
                       </span>
                     </div>
                   )}
@@ -431,7 +477,7 @@ export const AnalyticsPage: React.FC = () => {
 
               {/* AI Insights Card */}
               {insights.length > 0 && (
-                <div className="ui-card p-6">
+                <div className="ui-card p-6 anim-rise" style={step(5)}>
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-accent-insight-purple icon-filled">

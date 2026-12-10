@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/index.js';
-import { ProfileButton } from '../../components/profile/ProfilePanel.js';
+import { BellButton } from '../../components/notifications/NotificationPanel.js';
 
 export const BudgetPage: React.FC = () => {
   const navigate = useNavigate();
@@ -104,20 +104,13 @@ export const BudgetPage: React.FC = () => {
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <ProfileButton />
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
               Spend Analysis
             </h1>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="w-10 h-10 rounded-full flex items-center justify-center bg-surface-container border border-border-subtle text-on-surface scale-95 active:scale-90 transition-transform cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-xl">notifications</span>
-        </button>
+        <BellButton />
       </header>
 
       <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">

@@ -331,3 +331,94 @@
   .wl-pop, .wl-bar, .wl-grow { transform: none; animation: none !important; }
   .wl-chip { opacity: 1; animation: none !important; }
 }
+
+/* Statement import spinner */
+.stmt-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 3px solid rgba(17, 17, 19, 0.1);
+  border-top-color: #111113;
+  animation: stmt-spin 0.8s linear infinite;
+}
+@keyframes stmt-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .stmt-spinner { animation-duration: 2s; } }
+
+/* ---------- Motion kit (analytics + notifications) ----------
+   Patterns: 8px rise-and-fade entrance staggered ~55ms and capped at 5 steps,
+   a draw-in for charts, shimmer skeletons instead of spinners, all under 1s,
+   and everything off for people who prefer reduced motion. */
+.anim-rise {
+  opacity: 0;
+  transform: translateY(8px);
+  animation: anim-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(min(var(--i, 0), 5) * 55ms);
+}
+@keyframes anim-rise { to { opacity: 1; transform: none; } }
+
+.anim-fade { animation: anim-fade 0.3s ease both; }
+@keyframes anim-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.anim-slide {
+  opacity: 0;
+  transform: translateX(-8px);
+  animation: anim-slide 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(min(var(--i, 0), 6) * 50ms + 200ms);
+}
+@keyframes anim-slide { to { opacity: 1; transform: none; } }
+
+/* Bars grow up from the baseline; progress bars fill from the left */
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 250ms);
+}
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+.fill-in {
+  transform-origin: left;
+  animation: fill-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 50ms + 300ms);
+}
+@keyframes fill-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Donut sweeps open like a clock hand (registered property so the browser can tween it) */
+@property --sweep { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.donut-sweep {
+  -webkit-mask-image: conic-gradient(#000 var(--sweep), transparent 0);
+  mask-image: conic-gradient(#000 var(--sweep), transparent 0);
+  animation: donut-sweep 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+}
+@keyframes donut-sweep { from { --sweep: 0%; } to { --sweep: 100%; } }
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #ececef 25%, #f6f6f8 50%, #ececef 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s linear infinite;
+}
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Press feedback on tappable rows and cards */
+.press { transition: transform 0.15s ease, background-color 0.15s ease; }
+.press:active { transform: scale(0.985); }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise, .anim-slide { opacity: 1; transform: none; animation: none; }
+  .anim-fade, .bar-grow, .fill-in { animation: none; }
+  .donut-sweep { animation: none; -webkit-mask-image: none; mask-image: none; }
+  .skeleton { animation: none; }
+  .press:active { transform: none; }
+}
+
+/* Coverflow picker: items glide to their place; while a finger drags them they follow it directly */
+.cf-item {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease, background-color 0.3s ease, color 0.3s ease;
+  will-change: transform, opacity;
+}
+.cf-dragging .cf-item { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cf-item { transition: none; }
+}

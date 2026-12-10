@@ -4,8 +4,37 @@ import { TransactionService, type TransactionFilters } from '../services/transac
 import { type PaymentSource, type Category, type TransactionType, type Period } from '../types/index.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
 import { clientErrorMessage } from '../utils/errors.js';
+import { StatementImportService, MAX_ROWS_PER_IMPORT } from '../services/statementImport.service.js';
 
 export class TransactionController {
+  /** POST /transactions/import: rows already read from an uploaded bank statement on the device. */
+  public static async importStatement(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const rows = req.body?.transactions;
+      if (!Array.isArray(rows) || rows.length === 0) {
+        res.status(400).json({ success: false, error: 'No transactions to import.' });
+        return;
+      }
+      if (rows.length > MAX_ROWS_PER_IMPORT) {
+        res.status(400).json({ success: false, error: `Send at most ${MAX_ROWS_PER_IMPORT} transactions at a time.` });
+        return;
+      }
+      const result = await StatementImportService.importRows(req.user!.userId, rows);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to import the statement.') });
+    }
+  }
+
+  public static async getStatementSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const summary = await StatementImportService.getSummary(req.user!.userId);
+      res.status(200).json({ success: true, data: { summary } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to load the statement summary.') });
+    }
+  }
+
   public static async getTransactions(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userId = req.user!.userId;

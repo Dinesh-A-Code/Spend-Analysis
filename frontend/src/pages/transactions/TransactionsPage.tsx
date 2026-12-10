@@ -1,8 +1,12 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { api } from '../../services/api.js';
 import { TransactionDetailSheet } from '../../components/transactions/TransactionDetailSheet.js';
 import type { Period, PaymentSource, Category, Transaction } from '../../types/index.js';
-import { ProfileButton } from '../../components/profile/ProfilePanel.js';
+import { BellButton } from '../../components/notifications/NotificationPanel.js';
+import { CoverflowPicker } from '../../components/common/CoverflowPicker.js';
+import { usePeriodPicker } from '../../services/usePeriodPicker.js';
+
+const ANCHOR_DATE = '2026-08-31';
 
 const PAYMENT_SOURCES: (PaymentSource | 'All Sources')[] = [
   'All Sources',
@@ -27,29 +31,33 @@ const CATEGORIES: (Category | 'All Categories')[] = [
 ];
 
 export const TransactionsPage: React.FC = () => {
-  const [period, setPeriod] = useState<Period>('monthly');
+  const [period, setPeriod] = useState<Period>('daily');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSource, setSelectedSource] = useState<PaymentSource | 'All Sources'>('All Sources');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'All Categories'>('All Categories');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-
+  const { items: pickerItems, index: pickerIndex, setIndex: setPickerIndex, anchorDate, selected } = usePeriodPicker(period, ANCHOR_DATE);
+  const latestRequest = useRef(0);
 
   const loadTransactions = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     try {
       setIsLoading(true);
       const res = await api.getTransactions({
         period,
-        date: '2026-08-31',
+        date: anchorDate,
       });
+      // A slower, older answer must not overwrite the date the user has since moved to
+      if (requestId !== latestRequest.current) return;
       setTransactions(res.transactions || []);
     } catch {
       // Graceful error fallback
     } finally {
-      setIsLoading(false);
+      if (requestId === latestRequest.current) setIsLoading(false);
     }
-  }, [period]);
+  }, [period, anchorDate]);
 
   useEffect(() => {
     loadTransactions();
@@ -114,28 +122,21 @@ export const TransactionsPage: React.FC = () => {
     }
   };
 
-  const periodLabel =
-    period === 'daily' ? 'TODAY' : period === 'weekly' ? 'THIS WEEK' : 'THIS MONTH';
+  // The heading above the list names the chosen day, week or month
+  const periodLabel = selected.label.toUpperCase();
 
   return (
     <div className="flex flex-col flex-1 w-full antialiased pb-12">
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <ProfileButton />
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
               Spend Analysis
             </h1>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="w-10 h-10 rounded-full flex items-center justify-center bg-surface-container border border-border-subtle text-on-surface scale-95 active:scale-90 transition-transform cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-xl">notifications</span>
-        </button>
+        <BellButton />
       </header>
 
       <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">
@@ -176,6 +177,13 @@ export const TransactionsPage: React.FC = () => {
             );
           })}
         </div>
+
+        <CoverflowPicker
+          items={pickerItems}
+          selectedIndex={pickerIndex}
+          onChange={setPickerIndex}
+          ariaLabel={period === 'daily' ? 'Choose a day' : period === 'weekly' ? 'Choose a week' : 'Choose a month'}
+        />
 
         {/* Search Input */}
         <div className="relative">

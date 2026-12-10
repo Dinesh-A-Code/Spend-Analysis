@@ -14,8 +14,9 @@ import { AnalyticsPage } from '../pages/analytics/AnalyticsPage.js';
 import { TransactionsPage } from '../pages/transactions/TransactionsPage.js';
 import { BudgetPage } from '../pages/budget/BudgetPage.js';
 import { AIInsightsPage } from '../pages/insights/AIInsightsPage.js';
-import { SettingsPage } from '../pages/settings/SettingsPage.js';
 import { WelcomePage } from '../pages/welcome/WelcomePage.js';
+import { ProfilePage } from '../pages/profile/ProfilePage.js';
+import { ImportStatementPage } from '../pages/statement/ImportStatementPage.js';
 import { LegalPage } from '../pages/legal/LegalPage.js';
 import { useAuth } from '../context/AuthContext.js';
 
@@ -121,6 +122,15 @@ export const AppRoutes: React.FC = () => {
         }
       />
 
+      <Route
+        path="/import-statement"
+        element={
+          <ProtectedRoute>
+            <ImportStatementPage />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Primary App Shell with Floating Bottom Navigation */}
       <Route
         element={
@@ -134,8 +144,11 @@ export const AppRoutes: React.FC = () => {
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/budget" element={<BudgetPage />} />
         <Route path="/insights" element={<AIInsightsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
       </Route>
+
+      {/* Settings now lives inside the Profile panel; old links land on Home */}
+      <Route path="/settings" element={<Navigate to="/dashboard" replace />} />
 
       {/* Catch-all fallback */}
       <Route
