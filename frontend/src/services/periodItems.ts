@@ -47,7 +47,7 @@ export function dayItems(anchor: string, back = 60, forward = 30): PickerItem[] 
   return items;
 }
 
-/** Weeks 1-4 are the four 7-day weeks up to `anchor` (Week 4 ends on it); Weeks 5-8 continue after it. */
+/** Weeks 1-4 are the four 7-day weeks up to `anchor` (Week 4 ends on it); Weeks 5 onwards continue after it. */
 export function weekItems(anchor: string, forward = 4): PickerItem[] {
   return Array.from({ length: 4 + forward }, (_, i) => i + 1).map((n) => {
     const end = addDays(anchor, -(4 - n) * 7);
@@ -81,6 +81,15 @@ export function monthItems(anchor: string, back = 12, forward = 6): PickerItem[]
     });
   }
   return items;
+}
+
+/**
+ * How far the day and week lists run past `anchor`. The anchor is the latest transaction, which can be months old
+ * (a September statement uploaded in December), so the lists always reach today.
+ */
+export function forwardTo(today: string, anchor: string): { days: number; weeks: number } {
+  const gap = Math.max(0, Math.round((parse(today).getTime() - parse(anchor).getTime()) / 86400000));
+  return { days: Math.max(30, gap), weeks: Math.max(4, Math.ceil(gap / 7)) };
 }
 
 /** Index of "now" in each list: the item the picker starts on. */

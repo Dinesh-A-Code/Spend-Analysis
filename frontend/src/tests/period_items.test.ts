@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, dayItems, weekItems, monthItems, START_INDEX } from '../services/periodItems.js';
+import { addDays, dayItems, weekItems, monthItems, forwardTo, START_INDEX } from '../services/periodItems.js';
 
 test('addDays crosses month and year ends', () => {
   assert.equal(addDays('2026-08-31', 1), '2026-09-01');
@@ -28,6 +28,19 @@ test('weekItems are Week 1-4 up to the anchor, then Week 5-8 after it', () => {
   assert.equal(items[4].bottom, '1–7 Sep');
   assert.equal(items[3].bottom, '25–31 Aug');
   assert.equal(items[0].bottom, '4–10 Aug');
+});
+
+test('a September statement opened in December: days and weeks reach today', () => {
+  const forward = forwardTo('2026-12-15', '2026-09-30');
+  const days = dayItems('2026-09-30', 60, forward.days);
+  assert.equal(days[days.length - 1].anchor, '2026-12-15');
+  assert.equal(days[START_INDEX.daily].anchor, '2026-09-30', 'still opens on the latest transaction');
+  const weeks = weekItems('2026-09-30', forward.weeks);
+  const last = weeks[weeks.length - 1];
+  assert.ok(last.anchor >= '2026-12-15' && addDays(last.anchor, -6) <= '2026-12-15', 'the last week contains today');
+  assert.equal(weeks[START_INDEX.weekly].anchor, '2026-09-30');
+  assert.deepEqual(forwardTo('2026-12-15', '2026-12-15'), { days: 30, weeks: 4 }, 'up-to-date data is unchanged');
+  assert.deepEqual(forwardTo('2026-12-15', '2026-12-20'), { days: 30, weeks: 4 });
 });
 
 test('weekItems that span two months say so', () => {
