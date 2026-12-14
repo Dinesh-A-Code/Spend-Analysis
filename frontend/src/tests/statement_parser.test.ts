@@ -148,6 +148,22 @@ for (const [name, head] of [
   });
 }
 
+for (const head of [false, true]) {
+  test(`Two dates, then a dash for the cheque number (${head ? 'with' : 'without'} headings)`, () => {
+    const at = [20, 80, 140, 330, 380, 440, 500];
+    const rows = DASHED.flatMap(([date, text, out, inn, bal], i) => {
+      const day = date.replace(/-(\d\d)$/, '-20$1').replace(/-/g, '/');
+      const y = 670 - i * 40;
+      return [...[day, day, text, '-', out, inn, bal].map((s, c) => run(s, at[c], y)), run('SHOP/HDFC/shop.1/Paid', 140, y - 10), run('009 AT 00913 MAIN ROAD', 140, y - 20)];
+    });
+    const heads = head ? ['Post Date', 'Value Date', 'Description', 'Cheque No', 'Debit', 'Credit', 'Balance'].map((s, c) => run(s, at[c], 700)) : [];
+    const { transactions, verified } = readStatement(pdfItemsToRows([...heads, ...rows]));
+    assert.deepEqual(transactions.map((t) => [t.amount, t.type]), DASHED_RESULT);
+    assert.equal(verified, true);
+    for (const t of transactions) assert.match(t.description, /^UPI\/[DC]R\/\d{12}\/\w+ ?SHOP\/HDFC/);
+  });
+}
+
 test('Dashes: the first row is money in when its dash is on the other side', () => {
   const rows = [['01-04-25', 'UPI/CR/624400000009/Friend', '-', '100.00', '10,000.00'], ...DASHED.map((r) => [...r])];
   rows[1][4] = '9,920.00';

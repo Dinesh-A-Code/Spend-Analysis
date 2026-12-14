@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../common/Overlay.js';
 import { todayIso } from '../../services/anchorDate.js';
 
 const CATEGORIES = ['Food', 'Shopping', 'Transport', 'Bills', 'Entertainment', 'Investments', 'Subscriptions', 'Health', 'Education', 'Other'];
@@ -79,6 +80,7 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({ isOpen
     'w-full px-4 py-3 rounded-xl bg-surface-container border border-border-subtle text-text-primary placeholder:text-text-secondary text-body-sm focus:outline-none focus:border-accent-insight-blue transition-colors';
 
   return (
+    <Overlay>
     <div className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex flex-col justify-end" onClick={onClose} role="dialog" aria-modal="true" aria-label="Add transaction">
       <form
         onSubmit={submit}
@@ -142,5 +144,6 @@ export const AddTransactionSheet: React.FC<AddTransactionSheetProps> = ({ isOpen
         </div>
       </form>
     </div>
+    </Overlay>
   );
 };

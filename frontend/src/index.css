@@ -142,12 +142,10 @@
   padding-bottom: env(safe-area-inset-bottom, 20px);
 }
 
+/* Room under the last card for the floating menu bar: its 24px offset and 60px height, plus a 20px gap.
+   Pages add no bottom padding of their own, or the gap grows. */
 .pb-nav {
-  padding-bottom: calc(env(safe-area-inset-bottom, 24px) + 196px);
-}
-
-.pb-nav-clearance {
-  padding-bottom: calc(env(safe-area-inset-bottom, 24px) + 196px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
 }
 
 @keyframes scale-in {

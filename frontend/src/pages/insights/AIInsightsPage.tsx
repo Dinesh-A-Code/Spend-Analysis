@@ -63,7 +63,7 @@ export const AIInsightsPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col flex-1 w-full antialiased pb-12">
+    <div className="flex flex-col flex-1 w-full antialiased">
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
@@ -76,7 +76,7 @@ export const AIInsightsPage: React.FC = () => {
         <BellButton />
       </header>
 
-      <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">
+      <main className="px-margin-mobile md:px-margin-desktop pt-6 max-w-4xl mx-auto space-y-6 w-full">
         {/* Title Section */}
         <div className="space-y-1">
           <h2 className="font-headline-lg text-headline-lg font-bold text-text-primary">

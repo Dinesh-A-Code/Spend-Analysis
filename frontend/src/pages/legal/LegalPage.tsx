@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../../components/common/Overlay.js';
 import { LEGAL_LAST_UPDATED, PrivacyPolicyContent, TermsContent } from './legalContent.js';
 
 export type LegalDocument = 'privacy' | 'terms';
@@ -64,6 +65,7 @@ export const LegalSheet: React.FC<{ doc: LegalDocument | null; onClose: () => vo
   if (!doc) return null;
 
   return (
+    <Overlay>
     <div
       role="dialog"
       aria-modal="true"
@@ -75,5 +77,6 @@ export const LegalSheet: React.FC<{ doc: LegalDocument | null; onClose: () => vo
         <LegalBody doc={doc} />
       </div>
     </div>
+    </Overlay>
   );
 };

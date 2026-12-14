@@ -581,7 +581,8 @@ function extractWithoutHeader(rows: Row[]): Reading {
 
     const tail = ` ${lead.rest}`.match(TRAILING_MONEY);
     if (!tail) continue;
-    const description = lead.rest.slice(0, lead.rest.length - tail[1].trim().length).trim();
+    const told = lead.rest.slice(0, lead.rest.length - tail[1].trim().length).trim();
+    const description = readLeadingDate(told)?.rest ?? told; // a second date is the value date
     const tokens = tail[1].match(MONEY_OR_DASH)!.map((t) => parseAmount(t.trim()));
     const money = tokens.filter((m): m is ParsedAmount => m !== null);
     if (money.length === 0) continue;

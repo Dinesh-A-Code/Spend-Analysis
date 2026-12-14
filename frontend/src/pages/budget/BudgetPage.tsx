@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../../components/common/Overlay.js';
 import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/index.js';
 import { useAnchorDate } from '../../services/anchorDate.js';
 import { useOnRefresh } from '../../services/refresh.js';
@@ -114,7 +115,7 @@ export const BudgetPage: React.FC = () => {
     .sort((a, b) => Number(b.trigger_metric_value ?? 0) - Number(a.trigger_metric_value ?? 0))[0];
 
   return (
-    <div className="flex flex-col flex-1 w-full antialiased pb-12">
+    <div className="flex flex-col flex-1 w-full antialiased">
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
@@ -127,7 +128,7 @@ export const BudgetPage: React.FC = () => {
         <BellButton />
       </header>
 
-      <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">
+      <main className="px-margin-mobile md:px-margin-desktop pt-6 max-w-4xl mx-auto space-y-6 w-full">
         {/* Title Section */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -246,10 +247,10 @@ export const BudgetPage: React.FC = () => {
                       isOver ? 'border-status-error/30' : 'border-border-subtle'
                     }`}
                   >
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                          className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
                             isOver
                               ? 'bg-status-error/10 text-status-error'
                               : 'bg-surface-container text-text-primary'
@@ -269,21 +270,18 @@ export const BudgetPage: React.FC = () => {
                               of ₹{cat.limit_amount.toLocaleString('en-IN')}
                             </span>
                           </p>
+                          <span
+                            className={`inline-block mt-2 whitespace-nowrap font-label-bold text-label-bold px-3 py-1 rounded-full ${
+                              isOver
+                                ? 'bg-status-error/15 text-status-error'
+                                : 'bg-surface-container text-on-surface-variant'
+                            }`}
+                          >
+                            {isOver
+                              ? `₹${cat.over_budget_amount.toLocaleString('en-IN')} over`
+                              : `₹${cat.remaining_amount.toLocaleString('en-IN')} left`}
+                          </span>
                         </div>
-                      </div>
-
-                      <div className="text-right">
-                        <span
-                          className={`font-label-bold text-label-bold px-3 py-1 rounded-full ${
-                            isOver
-                              ? 'bg-status-error/15 text-status-error'
-                              : 'bg-surface-container text-on-surface-variant'
-                          }`}
-                        >
-                          {isOver
-                            ? `₹${cat.over_budget_amount.toLocaleString('en-IN')} over`
-                            : `₹${cat.remaining_amount.toLocaleString('en-IN')} left`}
-                        </span>
                       </div>
                     </div>
 
@@ -306,6 +304,7 @@ export const BudgetPage: React.FC = () => {
 
       {/* Edit Budget Modal */}
       {editingCategory && (
+        <Overlay>
         <div
           className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity"
           onClick={() => setEditingCategory(null)}
@@ -373,6 +372,7 @@ export const BudgetPage: React.FC = () => {
             </form>
           </div>
         </div>
+        </Overlay>
       )}
     </div>
   );

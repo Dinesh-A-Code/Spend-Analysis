@@ -1,6 +1,7 @@
 import React from 'react';
 import type { PaymentSource, Period, Transaction } from '../../types/index.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../common/Overlay.js';
 
 interface PaymentSourceDrillDownSheetProps {
   isOpen: boolean;
@@ -96,6 +97,7 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
   };
 
   return (
+    <Overlay>
     <div
       className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
       onClick={onClose}
@@ -264,6 +266,7 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

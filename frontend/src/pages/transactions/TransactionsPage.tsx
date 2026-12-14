@@ -135,7 +135,7 @@ export const TransactionsPage: React.FC = () => {
   const periodLabel = selected.label.toUpperCase();
 
   return (
-    <div className="flex flex-col flex-1 w-full antialiased pb-12">
+    <div className="flex flex-col flex-1 w-full antialiased">
       {/* Top App Bar */}
       <header className="flex justify-between items-center w-full px-margin-mobile py-4 bg-background top-0 z-40 sticky border-b border-border-subtle">
         <div className="flex items-center gap-3">
@@ -148,7 +148,7 @@ export const TransactionsPage: React.FC = () => {
         <BellButton />
       </header>
 
-      <main className="px-margin-mobile md:px-margin-desktop py-6 max-w-4xl mx-auto space-y-6 w-full">
+      <main className="px-margin-mobile md:px-margin-desktop pt-6 max-w-4xl mx-auto space-y-6 w-full">
         {/* Title Section */}
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
@@ -298,20 +298,20 @@ export const TransactionsPage: React.FC = () => {
                   key={tx.id}
                   type="button"
                   onClick={() => setSelectedTransaction(tx)}
-                  className="ui-card w-full hover:bg-surface-container-high transition-colors p-4 flex items-center justify-between text-left cursor-pointer group"
+                  className="ui-card w-full hover:bg-surface-container-high transition-colors p-4 flex items-center justify-between gap-3 text-left cursor-pointer group"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-11 h-11 rounded-full bg-surface-container-low flex items-center justify-center border border-border-subtle text-text-primary group-hover:border-accent-insight-blue/30 transition-colors">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 shrink-0 rounded-full bg-surface-container-low flex items-center justify-center border border-border-subtle text-text-primary group-hover:border-accent-insight-blue/30 transition-colors">
                       <span className="material-symbols-outlined text-xl">
                         {getCategoryIcon(tx.category)}
                       </span>
                     </div>
-                    <div>
-                      <p className="font-body-lg text-body-lg text-text-primary font-semibold leading-tight">
+                    <div className="min-w-0">
+                      <p className="font-body-lg text-body-lg text-text-primary font-semibold leading-tight [overflow-wrap:anywhere]">
                         {tx.merchant || tx.description}
                       </p>
                       {tx.description && tx.description !== (tx.merchant || tx.description) && (
-                        <p className="font-body-sm text-body-sm text-text-secondary mt-0.5">
+                        <p className="font-body-sm text-body-sm text-text-secondary mt-0.5 line-clamp-2 [overflow-wrap:anywhere]">
                           {tx.description}
                         </p>
                       )}
@@ -321,7 +321,7 @@ export const TransactionsPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0 whitespace-nowrap">
                     <p className="font-body-lg text-body-lg text-text-primary font-bold">
                       -₹{formatRupees(tx.amount)}
                     </p>

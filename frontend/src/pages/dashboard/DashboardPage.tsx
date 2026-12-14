@@ -193,7 +193,7 @@ export const DashboardPage: React.FC = () => {
     .slice(0, 4);
 
   return (
-    <div className="flex flex-col flex-1 w-full antialiased pb-12">
+    <div className="flex flex-col flex-1 w-full antialiased">
       <main className="space-y-4 max-w-4xl mx-auto w-full">
         {/* Header panel: total for the period */}
         <section className="ui-panel mx-2 mt-2 px-4 pt-4 pb-7 text-center">

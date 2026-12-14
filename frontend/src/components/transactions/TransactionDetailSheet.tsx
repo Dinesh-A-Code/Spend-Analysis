@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Transaction } from '../../types/index.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../common/Overlay.js';
 
 interface TransactionDetailSheetProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
   const formattedDate = transaction.transaction_date;
 
   return (
+    <Overlay>
     <div
       className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-sm flex flex-col justify-end transition-opacity duration-300"
       onClick={onClose}
@@ -148,14 +150,14 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
           </div>
 
           {/* Row 3: Description */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <div className="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-text-secondary">
                 <span className="material-symbols-outlined text-base">edit_note</span>
               </div>
               <span className="font-body-sm text-body-sm text-text-secondary">Description</span>
             </div>
-            <span className="px-3 py-1 rounded-lg bg-surface-container-high text-body-sm text-text-primary border border-border-subtle">
+            <span className="min-w-0 [overflow-wrap:anywhere] px-3 py-1 rounded-lg bg-surface-container-high text-body-sm text-text-primary border border-border-subtle">
               {transaction.description || transaction.merchant}
             </span>
           </div>
@@ -192,6 +194,7 @@ export const TransactionDetailSheet: React.FC<TransactionDetailSheetProps> = ({
         </div>
       </div>
     </div>
+    </Overlay>
   );
 };
 

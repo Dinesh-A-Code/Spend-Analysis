@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import { isConnectedBank } from '../../services/accounts.js';
 import { alertStatus, alertsSupported } from '../../services/paymentAlerts.js';
 import { useCloseOnBack } from '../../services/backButton.js';
+import { Overlay } from '../../components/common/Overlay.js';
 
 /*
  * Profile tab (last item of the bottom navigation). Holds everything about the
@@ -305,7 +306,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
       </div>
 
       {/* Log out */}
-      <div className="px-margin-mobile pb-8 max-w-xl mx-auto w-full">
+      <div className="px-margin-mobile max-w-xl mx-auto w-full">
         <button
           type="button"
           onClick={() => void handleLogout()}
@@ -319,6 +320,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
 
       {/* Delete confirmation: covers the panel, so nothing is deleted by one stray tap */}
       {confirmDelete && (
+        <Overlay>
         <div className="fixed inset-0 z-[80] bg-black/40 flex items-end justify-center" onClick={() => !deleting && setConfirmDelete(false)}>
           <div role="alertdialog" aria-label="Delete all financial data?" onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-background rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] space-y-3">
             <h3 className="text-body-lg font-semibold text-text-primary">Delete all financial data?</h3>
@@ -346,6 +348,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
             </div>
           </div>
         </div>
+        </Overlay>
       )}
     </>
   );
@@ -416,7 +419,7 @@ const EditProfileView: React.FC<{ onBack: () => void; onSaved: () => void }> = (
   return (
     <>
       <PageHeader title="Edit profile" onBack={onBack} />
-      <form onSubmit={(e) => void handleSubmit(e)} className="px-margin-mobile pb-8 max-w-xl mx-auto w-full" noValidate>
+      <form onSubmit={(e) => void handleSubmit(e)} className="px-margin-mobile max-w-xl mx-auto w-full" noValidate>
         <div className="space-y-4 pb-4">
           <Field id="profile-name" label="Full name">
             <input id="profile-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required />
@@ -493,7 +496,7 @@ export const ProfilePage: React.FC = () => {
   }, [notice]);
 
   return (
-    <div className="flex flex-col flex-1 w-full antialiased pb-12 anim-fade">
+    <div className="flex flex-col flex-1 w-full antialiased anim-fade">
       {view === 'edit' ? (
         <EditProfileView
           onBack={() => setView('main')}
