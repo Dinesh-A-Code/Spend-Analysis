@@ -1,3 +1,4 @@
+import { bankFromFileName, bankFromLetterhead } from './banks.js';
 import { detectUpiApp, readAppStatement, type UpiApp } from './upiAppStatement.js';
 import { readXls } from './xlsReader.js';
 
@@ -33,6 +34,10 @@ export interface ParsedStatement {
    * balance (or the app's printed totals) and `matched` agreed. Both are 0 when the file has nothing to check against.
    */
   check: { compared: number; matched: number };
+  /** The bank it is from, when the file says so */
+  bank: string | null;
+  /** False when the figures could not be confirmed, so the user should look before anything is saved */
+  verified: boolean;
 }
 
 /** A piece of text and the horizontal span [x, x2] it occupies (column index for sheets, points for PDFs). */
@@ -84,7 +89,9 @@ const DATE_PATTERNS: Array<{ re: RegExp; read: (m: RegExpMatchArray) => string |
 ];
 
 /** Reads a date at the start of `text` (day-first, as Indian banks print it). Returns the date and what follows it. */
-export function readLeadingDate(text: string): { date: string; rest: string } | null {
+export function readLeadingDate(input: string): { date: string; rest: string } | null {
+  // "12 01-04-2025": a row number printed right next to the date is not part of it
+  const text = input.replace(/^\s*\d{1,5}\s+(?=\d{1,2}(?:[-/.]\d{1,2}[-/.]|[-/ ][A-Za-z]{3,9}[-/ ,]+)\d{2,4}\b)/, '');
   const t = text.trim();
   for (const { re, read } of DATE_PATTERNS) {
     const m = t.match(re);
@@ -213,9 +220,20 @@ function roleOf(raw: string): Role {
   return 'other';
 }
 
+/** Headings printed so close together that the PDF reads them as one ("Debit Credit Balance") are taken apart again. */
+function splitHeadings(row: Row): Row {
+  return row.flatMap((c) => {
+    const words = [...c.text.matchAll(/debit|credit|withdrawals?|deposits?|balance/gi)];
+    if (words.length < 2 || /[/|]|\b(dr|cr)\b/i.test(c.text.slice(words[0].index)) || !/balance/i.test(c.text)) return [c];
+    const cuts = [0, ...words.map((w) => w.index).filter((i) => i > 0), c.text.length];
+    const width = (c.x2 - c.x) / c.text.length;
+    return cuts.slice(1).map((end, k) => ({ ...c, text: c.text.slice(cuts[k], end).trim(), x: c.x + cuts[k] * width, x2: c.x + end * width })).filter((p) => p.text);
+  });
+}
+
 /** A header row has a date column plus at least one money column. */
 function detectHeader(row: Row): Column[] | null {
-  const columns: Column[] = row.map((c) => ({ role: roleOf(c.text), x: c.x, x2: c.x2 }));
+  const columns: Column[] = splitHeadings(row).map((c) => ({ role: roleOf(c.text), x: c.x, x2: c.x2 }));
   const has = (r: Role) => columns.some((c) => c.role === r);
   if (!has('date')) {
     // Some files only have a value date
@@ -223,6 +241,11 @@ function detectHeader(row: Row): Column[] | null {
     if (i >= 0) columns[i].role = 'date';
   }
   if (!has('date') || !(has('debit') || has('credit') || has('amount'))) return null;
+  // Some banks call the narration "Transaction Reference", next to a separate "Ref.No./Chq.No."
+  if (!has('desc')) {
+    const i = columns.findIndex((c) => c.role === 'ref');
+    if (i >= 0) columns[i].role = 'desc';
+  }
   // First column of each role wins; later duplicates (e.g. a second "Date") are ignored
   const seen = new Set<Role>();
   return columns.map((c) => {
@@ -316,12 +339,22 @@ function reconcile(drafts: Draft[]): { compared: number; matched: number } {
     compared++;
     if (agrees(i, step)) matched++;
     else if (agrees(i, step, true)) { d.type = d.type === 'Debit' ? 'Credit' : 'Debit'; matched++; }
+    else return;
+    d.sure = true;
   });
   return { compared, matched };
 }
 
-function finish(drafts: Draft[]): { transactions: ParsedTransaction[]; check: ParsedStatement['check'] } {
+interface Reading {
+  transactions: ParsedTransaction[];
+  check: ParsedStatement['check'];
+  /** Rows where neither the columns, a Dr/Cr mark nor the balance says if money came in or went out */
+  guessed: number;
+}
+
+function finish(drafts: Draft[]): Reading {
   const check = reconcile(drafts);
+  const guessed = drafts.filter((d) => !d.sure).length;
   const seen = new Map<string, number>();
   const transactions = drafts.map((d) => {
     const description = d.description.replace(/\s+/g, ' ').trim();
@@ -330,7 +363,7 @@ function finish(drafts: Draft[]): { transactions: ParsedTransaction[]; check: Pa
     seen.set(key, occurrence + 1);
     return { date: d.date, description, amount: d.amount, type: d.type, occurrence, ...(d.ref ? { ref: d.ref } : {}) };
   }).filter((t) => t.description.length > 0);
-  return { transactions, check };
+  return { transactions, check, guessed };
 }
 
 /** What sits between two headers: transactions, and loose lines of wrapped narration that belong to one of them. */
@@ -425,7 +458,7 @@ function attachWrappedLines(items: Item[], descX: number) {
 }
 
 /** Read rows under a recognised header. Headers may repeat (one per PDF page). */
-function extractWithHeader(rows: Row[]): ReturnType<typeof finish> {
+function extractWithHeader(rows: Row[]): Reading {
   const items: Item[] = [];
   const drafts: Draft[] = [];
   const descXs: number[] = [];
@@ -526,12 +559,14 @@ function extractWithHeader(rows: Row[]): ReturnType<typeof finish> {
   return finish(drafts);
 }
 
-/** No header found: a line that starts with a date and ends in money amounts. Debit/credit comes from Dr/Cr or the balance change. */
-const TRAILING_MONEY = /((?:\s+(?:₹|rs\.?|inr)?\s?-?\(?\d[\d,]*\.\d{2}\)?(?:\s?(?:dr|cr)\b\.?)?)+)\s*$/i;
+/** No header found: a line that starts with a date and ends in money amounts, with "-" where a column is empty. */
+const MONEY = String.raw`(?:₹|rs\.?|inr)?\s?-?\(?\d[\d,]*\.\d{2}\)?(?:\s?(?:dr|cr)\b\.?)?`;
+const TRAILING_MONEY = new RegExp(String.raw`((?:\s+(?:${MONEY}|[-–—](?=\s|$)))*\s+${MONEY}(?:\s+[-–—])*)\s*$`, 'i');
+const MONEY_OR_DASH = new RegExp(String.raw`${MONEY}|[-–—](?=\s|$)`, 'gi');
 
-function extractWithoutHeader(rows: Row[]): ReturnType<typeof finish> {
-  const drafts: Draft[] = [];
-  let prevBalance: number | null = null;
+function extractWithoutHeader(rows: Row[]): Reading {
+  const lines: Array<{ date: string; description: string; money: ParsedAmount[]; dashAfter: boolean }> = [];
+  let opening: number | null = null;
 
   for (const row of rows) {
     const line = row.map((c) => c.text).join(' ').replace(/\s+/g, ' ').trim();
@@ -539,7 +574,7 @@ function extractWithoutHeader(rows: Row[]): ReturnType<typeof finish> {
 
     if (!lead) {
       // A wrapped narration line: more description for the previous row
-      const last = drafts[drafts.length - 1];
+      const last = lines[lines.length - 1];
       if (last && line && !TRAILING_MONEY.test(` ${line}`) && !SKIP_DESC.test(line)) last.description += ` ${line}`;
       continue;
     }
@@ -547,40 +582,180 @@ function extractWithoutHeader(rows: Row[]): ReturnType<typeof finish> {
     const tail = ` ${lead.rest}`.match(TRAILING_MONEY);
     if (!tail) continue;
     const description = lead.rest.slice(0, lead.rest.length - tail[1].trim().length).trim();
-    const money = tail[1].trim().split(/\s+(?=(?:₹|rs\.?|inr)?\s?-?\(?\d)/i)
-      .map((t) => parseAmount(t))
-      .filter((m): m is ParsedAmount => m !== null);
+    const tokens = tail[1].match(MONEY_OR_DASH)!.map((t) => parseAmount(t.trim()));
+    const money = tokens.filter((m): m is ParsedAmount => m !== null);
     if (money.length === 0) continue;
 
     if (SKIP_DESC.test(description)) {
-      prevBalance = money[money.length - 1].value;
+      if (lines.length === 0) opening = money[money.length - 1].value;
       continue;
     }
-
-    let amount: ParsedAmount;
-    let balance: number | null = null;
-    if (money.length >= 2) {
-      amount = money[money.length - 2];
-      balance = money[money.length - 1].value;
-    } else {
-      amount = money[0];
-    }
-    if (amount.value <= 0) continue;
-
-    let type: TxType;
-    if (amount.drcr) type = amount.drcr === 'Dr' ? 'Debit' : 'Credit';
-    else if (balance !== null && prevBalance !== null) type = balance < prevBalance ? 'Debit' : 'Credit';
-    else type = 'Debit';
-    if (balance !== null) prevBalance = balance;
-    drafts.push({ date: lead.date, description, amount: amount.value, type, balance, sure: Boolean(amount.drcr) });
+    // Between the amount and the balance, a dash is the empty half of the debit and credit pair
+    lines.push({ date: lead.date, description, money, dashAfter: tokens.length > 1 && tokens[tokens.length - 2] === null });
   }
+
+  // When the rows end in a balance, a row showing one number shows only that balance, never an amount
+  const hasBalance = lines.filter((l) => l.money.length > 1).length > lines.length / 2;
+  // unless it is marked Dr or Cr in a file whose balances are not
+  const balanceMarked = lines.some((l) => l.money.length > 1 && l.money[l.money.length - 1].drcr);
+  const drafts: Draft[] = [];
+  const dashed = new Map<Draft, boolean>();
+  let prevBalance = opening;
+  for (const { date, description, money, dashAfter } of lines) {
+    const onlyAmount = !hasBalance || (money.length === 1 && money[0].drcr !== null && !balanceMarked);
+    const last = money[money.length - 1];
+    const balance = onlyAmount ? null : last.negative || last.drcr === 'Dr' ? -last.value : last.value;
+    const amount = onlyAmount ? money[0] : money[money.length - 2];
+    if (!amount || amount.value <= 0) { prevBalance = balance; continue; }
+
+    const moved = balance !== null && prevBalance !== null && same(Math.abs(balance - prevBalance), amount.value);
+    let type: TxType = 'Debit';
+    if (amount.drcr) type = amount.drcr === 'Dr' ? 'Debit' : 'Credit';
+    else if (moved) type = balance < prevBalance! ? 'Debit' : 'Credit';
+    prevBalance = balance;
+    const draft: Draft = { date, description, amount: amount.value, type, balance, sure: Boolean(amount.drcr) || moved };
+    drafts.push(draft);
+    if (hasBalance && money.length === 2) dashed.set(draft, dashAfter);
+  }
+
+  const result = finish(drafts);
+  // The rows the balance explains show which side of the dash is money out; that settles the rest (often the first row)
+  const sides = [...dashed].filter(([d]) => d.sure);
+  const outFirst = sides.filter(([d, after]) => (d.type === 'Debit') === after).length >= sides.length / 2;
+  if (sides.length === 0 || [...dashed.values()].every((v) => v === dashed.get(drafts[0]))) return result;
+  for (const [d, after] of dashed) if (!d.sure) { d.type = after === outFirst ? 'Debit' : 'Credit'; d.sure = true; }
   return finish(drafts);
+}
+
+/**
+ * Reads any table from its arithmetic alone, whatever the bank calls its columns and in whatever order it prints them.
+ * One number in each row is the running balance, and another is exactly how far that balance moved. The position
+ * that makes this true for the most rows is the balance.
+ */
+function extractByBalance(rows: Row[]): Reading {
+  interface Num { value: number; text: string; x: number; drcr: 'Dr' | 'Cr' | null }
+  interface Line { date: string | null; printed: boolean; text: string; nums: Num[]; carried: boolean }
+  const lines: Line[] = [];
+  let lastDate: string | null = null;
+  for (const row of rows) {
+    if (isHeaderLike(row)) continue;
+    let date: string | null = null;
+    const rest: string[] = [];
+    const nums: Num[] = [];
+    row.forEach((cell, c) => {
+      let text = cell.text;
+      const lead = readLeadingDate(text);
+      if (lead && (date || c <= 2)) { // the first date counts; a second is the value date
+        date ??= lead.date;
+        text = readLeadingDate(lead.rest)?.rest ?? lead.rest;
+      }
+      const whole = parseAmount(text);
+      const found = whole && text.replace(/\D/g, '').length < 13
+        ? [{ text, at: text.length, whole }]
+        : [...text.matchAll(new RegExp(String.raw`(?<![\w.,/-])${MONEY}(?![\w/])`, 'gi'))].map((m) => ({ text: m[0], at: m.index + m[0].length, whole: parseAmount(m[0].trim()) }));
+      for (const f of found) {
+        if (!f.whole) continue;
+        nums.push({
+          value: f.whole.drcr === 'Dr' || f.whole.negative ? -f.whole.value : f.whole.value, text: f.text, drcr: f.whole.drcr,
+          x: cell.x + ((cell.x2 - cell.x) * f.at) / Math.max(text.length, 1),
+        });
+      }
+      if (!/^[-–—]*$/.test(text)) rest.push(text);
+    });
+    const text = rest.join(' ');
+    if (date) lastDate = date;
+    if (nums.length === 0) {
+      const last = lines[lines.length - 1];
+      if (!date && last && text.length > 2 && !SKIP_DESC.test(text)) last.text += ` ${text}`;
+      continue;
+    }
+    lines.push({ date: date ?? lastDate, printed: date !== null, text, nums, carried: /opening balance|forward|\bb\/f\b/i.test(text) });
+  }
+
+  type Attempt = { drafts: Draft[]; fits: number };
+  const read = (ordered: Line[], balanceOf: (l: Line) => Num | undefined): Attempt => {
+    const drafts: Draft[] = [];
+    const places: Array<{ x: number; type: TxType }> = [];
+    const open: Array<{ draft: Draft; others: Num[] }> = [];
+    let prev: number | null = null;
+    let fits = 0;
+    for (const l of ordered) {
+      const bal = balanceOf(l);
+      if (!bal) continue;
+      if (l.carried) { prev = bal.value; continue; }
+      if (!l.date || SKIP_DESC.test(l.text)) continue;
+      // Where a row shows paise, a whole number is a row or cheque number, never the amount
+      const paise = l.nums.some((n) => n !== bal && n.value !== 0 && /\.\d/.test(n.text));
+      const others = l.nums.filter((n) => n !== bal && n.value !== 0 && (!paise || /\.\d/.test(n.text)));
+      const moved = prev === null ? null : round(bal.value - prev);
+      const hit = moved ? others.find((n) => same(Math.abs(n.value), Math.abs(moved))) : undefined;
+      if (!hit && (!l.printed || others.length === 0)) continue;
+      const type: TxType = (moved ?? 0) < 0 ? 'Debit' : 'Credit';
+      const num = hit ?? others[others.length - 1];
+      const used = [bal, num];
+      const description = used.reduce((t, n) => { const at = t.lastIndexOf(n.text); return at < 0 ? t : t.slice(0, at) + t.slice(at + n.text.length); }, l.text)
+        .replace(/(^|\s)[-–—](?=\s|$)/g, ' ').trim();
+      const draft: Draft = { date: l.date, description: description || 'Statement transaction', amount: Math.abs(num.value), type, balance: bal.value, sure: Boolean(hit) };
+      if (hit) { fits++; places.push({ x: hit.x, type }); } else open.push({ draft, others });
+      drafts.push(draft);
+      prev = bal.value;
+    }
+    // The oldest row has nothing before it to compare with. Its own Dr/Cr decides, or the column its amount stands in.
+    const width = Math.max(...lines.flatMap((l) => l.nums.map((n) => n.x))) > 40 ? 12 : 0.5; // points in a PDF, columns in a sheet
+    for (const { draft, others } of open) {
+      const near = (n: Num) => Math.min(...places.map((p) => Math.abs(p.x - n.x)));
+      const num = [...others].sort((p, q) => near(p) - near(q))[0];
+      const here = new Set(places.filter((p) => Math.abs(p.x - num.x) <= width).map((p) => p.type));
+      draft.amount = Math.abs(num.value);
+      if (num.drcr) { draft.type = num.drcr === 'Dr' ? 'Debit' : 'Credit'; draft.sure = true; }
+      else if (here.size === 1) { draft.type = [...here][0]; draft.sure = true; }
+      else {
+        const kinds = new Set(places.map((p) => p.type));
+        // Every other payment is in another column, so this one is the other kind
+        if (here.size === 0 && kinds.size === 1) { draft.type = kinds.has('Debit') ? 'Credit' : 'Debit'; draft.sure = true; }
+        else draft.type = /\bcr\b|^by |\bsalary\b|\binterest\b/i.test(draft.description) ? 'Credit' : 'Debit';
+      }
+    }
+    return { drafts, fits };
+  };
+
+  let best: Attempt = { drafts: [], fits: 0 };
+  for (const newestFirst of [false, true]) {
+    const ordered = newestFirst ? [...lines].reverse() : lines;
+    for (let k = 0; k < 5; k++) {
+      for (const balanceOf of [(l: Line) => l.nums[l.nums.length - 1 - k], (l: Line) => l.nums[k]]) {
+        const r = read(ordered, balanceOf);
+        if (r.fits > best.fits) best = newestFirst ? { ...r, drafts: r.drafts.reverse() } : r;
+      }
+    }
+  }
+  return finish(best.drafts);
+}
+
+/** Rows that start with a date and hold an amount: what a complete reading should have found. */
+const datedRows = (rows: Row[]) => rows.filter((r) => {
+  const line = r.map((c) => c.text).join(' ');
+  return !SKIP_DESC.test(line) && (readLeadingDate(r[0].text) ?? (r[1] && readLeadingDate(r[1].text))) && /\d\.\d{2}(?!\d)/.test(line);
+}).length;
+
+/** Every row was read, every row that could be checked agreed, nearly all could be checked, and no direction was guessed. */
+const proven = (r: Reading, expected: number) =>
+  r.check.compared > 0 && r.check.matched === r.check.compared && r.guessed === 0 &&
+  r.check.compared >= (r.transactions.length - 1) * 0.9 && r.transactions.length >= expected;
+const standing = (r: Reading) => r.check.matched - 2 * (r.check.compared - r.check.matched) - r.guessed * 0.5;
+
+/** Lines above the first transaction: the letterhead and account details. */
+function letterhead(rows: Row[]): string[] {
+  const line = (r: Row) => r.map((c) => c.text).join(' ').replace(/\s+/g, ' ').trim();
+  const first = rows.findIndex((r) => detectHeader(r) !== null || (readLeadingDate(line(r)) !== null && /\d\.\d{2}\b/.test(line(r))));
+  return rows.slice(0, first < 0 ? 0 : Math.min(first, 60)).map(line);
 }
 
 /** Turns the rows of any supported file into transactions, or explains why it can't. */
 export function readStatement(rows: Row[], title = ''): ParsedStatement {
   const app = rows.some((r) => r[0].y !== undefined) ? detectUpiApp(rows) : null;
-  let result: ParsedStatement;
+  let result: Omit<ParsedStatement, 'verified'>;
+  let verified = false;
   if (app) {
     const { payments, unread, totalsMatch } = readAppStatement(rows, app);
     const seen = new Map<string, number>();
@@ -592,12 +767,20 @@ export function readStatement(rows: Row[], title = ''): ParsedStatement {
     });
     const agreed = unread === 0 && totalsMatch !== false;
     const compared = totalsMatch === null && unread === 0 ? 0 : payments.length + unread;
-    result = { transactions, app, check: { compared, matched: agreed ? compared : payments.length - 1 } };
+    result = { transactions, app, bank: null, check: { compared, matched: agreed ? compared : payments.length - 1 } };
   } else {
-    const withHeader = extractWithHeader(rows);
+    const expected = datedRows(rows);
+    let best = extractWithHeader(rows);
     // Paytm's Excel file is a plain table; its title or file name says it is Paytm's
     const paytm = /paytm/i.test(title) && rows.some((r) => r.some((c) => /^upi ref/i.test(c.text)) && detectHeader(r));
-    result = { ...(withHeader.transactions.length > 0 ? withHeader : extractWithoutHeader(rows)), app: paytm ? 'Paytm' : null };
+    if (!paytm && !proven(best, expected)) {
+      // Not confirmed by the running balance: read it in other ways and keep the one the balance supports most
+      for (const other of [extractWithoutHeader(rows), extractByBalance(rows)]) {
+        if (other.transactions.length > 0 && (best.transactions.length === 0 || standing(other) > standing(best))) best = other;
+      }
+    }
+    verified = proven(best, expected);
+    result = { transactions: best.transactions, check: best.check, app: paytm ? 'Paytm' : null, bank: paytm ? null : bankFromLetterhead(letterhead(rows)) };
   }
   if (result.transactions.length === 0) {
     throw new StatementError(
@@ -607,7 +790,13 @@ export function readStatement(rows: Row[], title = ''): ParsedStatement {
   if (result.transactions.length > MAX_TRANSACTIONS) {
     throw new StatementError(`This statement has more than ${MAX_TRANSACTIONS.toLocaleString('en-IN')} transactions. Please upload a shorter period.`);
   }
-  return result;
+  const { compared, matched } = result.check;
+  if (!result.app && compared >= 3 && (matched === 0 || (compared >= 10 && matched / compared < 0.8))) {
+    throw new StatementError(
+      `We couldn't read the amounts in this ${result.bank ?? 'bank'} statement correctly, so nothing was added. Please try the Excel or CSV version from your bank.`
+    );
+  }
+  return { ...result, verified: result.app ? matched === compared : verified };
 }
 
 export function extractTransactions(rows: Row[]): ParsedTransaction[] {
@@ -697,6 +886,13 @@ export interface StatementLibraries {
 
 /** Reads a file by what it contains, not by its name: banks often put the wrong ending on their downloads. */
 export async function parseStatementBytes(
+  name: string, data: ArrayBuffer, libraries: StatementLibraries, password?: string
+): Promise<ParsedStatement> {
+  const statement = await parseBytes(name, data, libraries, password);
+  return statement.app || statement.bank ? statement : { ...statement, bank: bankFromFileName(name) };
+}
+
+async function parseBytes(
   name: string, data: ArrayBuffer, libraries: StatementLibraries, password?: string
 ): Promise<ParsedStatement> {
   if (data.byteLength > MAX_FILE_BYTES) throw new StatementError('That file is too large (15 MB max).');

@@ -49,7 +49,7 @@ const other = (t: Tx): string => {
     default: return n;
   }
 };
-const N = {
+export const N = {
   hdfc: (t: Tx) => {
     const n = t.payee.name;
     if (t.mode === 'UPI') return `UPI-${n}-${t.payee.vpa.toUpperCase()}-${t.payee.bank}0${t.payee.bank}UPI-${t.ref}-${cut(t.note.toUpperCase(), 18)}`;
@@ -96,7 +96,7 @@ const N = {
 
 /* ----------------------------------- text tables ----------------------------------- */
 const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-const csv = (rows: string[][]) => Buffer.from(rows.map((r) => r.map(q).join(',')).join('\r\n'));
+export const csv = (rows: string[][]) => Buffer.from(rows.map((r) => r.map(q).join(',')).join('\r\n'));
 const opening = (l: Tx[]) => Math.round((l[0].balance + (l[0].type === 'Debit' ? l[0].amount : -l[0].amount)) * 100) / 100;
 
 /* ------------------------------------ PDF tables ------------------------------------ */
@@ -116,7 +116,7 @@ function wrapText(s: string, n: number, hard = false): string[] {
   return out;
 }
 
-function pdfTable(ledger: Tx[], o: PdfOpts): Buffer {
+export function pdfTable(ledger: Tx[], o: PdfOpts): Buffer {
   const pages: Page[] = [];
   const size = o.size ?? 6.5; const lh = size + 2;
   let page: Page = []; let y = 0; let lastDate = '';

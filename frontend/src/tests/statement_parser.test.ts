@@ -123,6 +123,39 @@ test('PDF where each row is a single run of text (no separate cells)', () => {
   assert.equal(tx[0].description, 'UPI-ZOMATO-zomato@ybl YESB-98765 wrapped text');
 });
 
+/** Some banks print "-" in the empty column, and call the narration column "Transaction Reference" */
+const DASHED: Array<[string, string, string, string, string]> = [
+  ['01-04-25', 'UPI/DR/624400000001/Bakery', '80.00', '-', '9,920.00'],
+  ['02-04-25', 'UPI/DR/624500000002/Stores', '45.00', '-', '9,875.00'],
+  ['03-04-25', 'UPI/CR/624600000003/Friend', '-', '300.00', '10,175.00'],
+  ['04-04-25', 'UPI/DR/624700000004/Mobile', '400.00', '-', '9,775.00']
+];
+const DASHED_RESULT = [[80, 'Debit'], [45, 'Debit'], [300, 'Credit'], [400, 'Debit']];
+const run = (s: string, x: number, y: number, width = s.length * 4) => ({ str: s, transform: [1, 0, 0, 1, x, y], width });
+const XS = [20, 90, 330, 400, 470];
+const dashedRows = () => DASHED.flatMap((r, i) => r.map((s, c) => run(s, XS[c], 670 - i * 30)));
+
+for (const [name, head] of [
+  ['no heading', []],
+  ['"Transaction Reference" heading', ['Date', 'Transaction Reference', 'Debit', 'Credit', 'Balance'].map((s, c) => run(s, XS[c], 700))],
+  ['heading read as one piece', [run('Date Transaction Reference Ref.No./Chq.No. Debit Credit Balance', 20, 700, 480)]]
+] as const) {
+  test(`Dashes in empty columns: the balance is never taken for the amount (${name})`, () => {
+    const { transactions, check } = readStatement(pdfItemsToRows([...head, ...dashedRows()]));
+    assert.deepEqual(transactions.map((t) => [t.amount, t.type]), DASHED_RESULT);
+    assert.deepEqual(check, { compared: 3, matched: 3 });
+    assert.ok(transactions.every((t) => !/\d\.\d{2}/.test(t.description)), 'no amounts left in the description');
+  });
+}
+
+test('Dashes: the first row is money in when its dash is on the other side', () => {
+  const rows = [['01-04-25', 'UPI/CR/624400000009/Friend', '-', '100.00', '10,000.00'], ...DASHED.map((r) => [...r])];
+  rows[1][4] = '9,920.00';
+  const { transactions, check } = readStatement(pdfItemsToRows(rows.flatMap((r, i) => r.map((s, c) => run(s, XS[c], 670 - i * 30)))));
+  assert.deepEqual(transactions.map((t) => [t.amount, t.type]), [[100, 'Credit'], ...DASHED_RESULT]);
+  assert.equal(check.matched, check.compared);
+});
+
 test('A bank that prints the date once a day: later rows of that day are kept, totals are not', () => {
   const page = [
     frag('Date', 20, 700), frag('Description', 90, 700), frag('Deposit', 300, 700), frag('Withdrawal', 380, 700), frag('Balance', 460, 700),

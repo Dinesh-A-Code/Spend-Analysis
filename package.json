@@ -17,6 +17,7 @@
     "test:frontend": "npm run test --prefix frontend",
     "test:statements": "env -u DATABASE_URL NODE_ENV=test DATABASE_PATH=/tmp/traceit-statement-lab.db node --import tsx/esm scripts/statement-lab/run.ts",
     "test:statements:rough": "node --import tsx/esm scripts/statement-lab/rough.ts",
+    "test:statements:any": "node --import tsx/esm scripts/statement-lab/anybank.ts",
     "db:init": "npm run db:init --prefix backend",
     "db:seed": "npm run db:seed --prefix backend",
     "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend"
