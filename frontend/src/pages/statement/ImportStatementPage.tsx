@@ -2,13 +2,15 @@ import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
+import { refreshAnchorDate } from '../../services/anchorDate.js';
 import {
   parseStatementFile,
   PasswordRequiredError,
   StatementError,
-  type ParsedTransaction,
+  type ParsedStatement,
 } from '../../services/statementParser.js';
 import { Amount } from '../../components/common/Amount.js';
+import { SpendingByApp } from '../../components/dashboard/SpendingByApp.js';
 import { CATEGORY_COLORS } from '../../components/dashboard/categoryColors.js';
 import type { StatementSummary } from '../../types/index.js';
 
@@ -16,15 +18,43 @@ type Step =
   | { kind: 'pick' }
   | { kind: 'password'; file: File; wrong: boolean }
   | { kind: 'working'; label: string; progress?: number }
-  | { kind: 'done'; summary: StatementSummary; added: number; duplicates: number };
+  | {
+      kind: 'done';
+      summary: StatementSummary;
+      added: number;
+      duplicates: number;
+      appsMatched: number;
+      planCreated: boolean;
+      app: ParsedStatement['app'];
+      check: ParsedStatement['check'];
+    };
 
 const ACCEPT =
-  '.csv,.xlsx,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  '.csv,.txt,.xls,.xlsx,.pdf,text/csv,text/plain,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-/** Upload an old bank statement (CSV, Excel or PDF) to see past spending split by category. */
+/** Says whether the reading agrees with the bank's own running balance, so a missed row is never hidden. */
+const StatementCheck: React.FC<{ check: ParsedStatement['check'] }> = ({ check }) => {
+  const missed = check.compared - check.matched;
+  if (check.compared === 0) return null;
+  if (missed === 0) {
+    return (
+      <p className="mt-3 flex items-center gap-2 text-body-sm text-status-success">
+        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+        Matches the totals in your statement
+      </p>
+    );
+  }
+  return (
+    <p role="alert" className="mt-3 rounded-2xl bg-pastel-yellow px-4 py-3 text-body-sm text-text-primary">
+      The amounts don't add up in {missed === 1 ? 'one place' : `${missed.toLocaleString('en-IN')} places`}, so some transactions may be missing. Try the Excel or CSV version of this statement.
+    </p>
+  );
+};
+
+/** Upload a bank or UPI app statement (PDF, Excel or CSV) to see which app the money left from and where it went. */
 export const ImportStatementPage: React.FC = () => {
   const navigate = useNavigate();
   const { hasConnectedAccount, refreshAccounts } = useAuth();
@@ -40,9 +70,9 @@ export const ImportStatementPage: React.FC = () => {
   const run = async (file: File, pdfPassword?: string) => {
     setError('');
     setStep({ kind: 'working', label: 'Reading your statement…' });
-    let rows: ParsedTransaction[];
+    let statement: ParsedStatement;
     try {
-      rows = await parseStatementFile(file, pdfPassword);
+      statement = await parseStatementFile(file, pdfPassword);
     } catch (e) {
       if (e instanceof PasswordRequiredError) {
         setPassword('');
@@ -54,15 +84,28 @@ export const ImportStatementPage: React.FC = () => {
       return;
     }
 
+    const rows = statement.transactions;
     try {
       setStep({ kind: 'working', label: `Sorting ${rows.length.toLocaleString('en-IN')} transactions…`, progress: 0 });
-      const result = await api.importStatement(rows, (done, total) =>
+      const result = await api.importStatement(rows, statement.app, (done, total) =>
         setStep({ kind: 'working', label: `Sorting ${total.toLocaleString('en-IN')} transactions…`, progress: done / total })
       );
-      const { summary } = await api.getStatementSummary();
-      await refreshAccounts();
+      const [{ summary }, { planCreated }] = await Promise.all([
+        api.getStatementSummary(),
+        api.finishImport().catch(() => ({ planCreated: false })), // the import itself has already succeeded
+      ]);
+      await Promise.all([refreshAccounts(), refreshAnchorDate()]); // Home then opens on the latest day in the statement
       if (!summary) throw new Error('Nothing could be imported from this statement.');
-      setStep({ kind: 'done', summary, added: result.insertedCount, duplicates: result.skippedDuplicates });
+      setStep({
+        kind: 'done',
+        summary,
+        added: result.insertedCount,
+        duplicates: result.skippedDuplicates,
+        appsMatched: result.appsMatched,
+        planCreated,
+        app: statement.app,
+        check: statement.check,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong while importing. Please try again.');
       setStep({ kind: 'pick' });
@@ -90,7 +133,7 @@ export const ImportStatementPage: React.FC = () => {
           <>
             <h1 className="text-headline-lg font-semibold tracking-tight">See where your money went</h1>
             <p className="mt-2 text-body-lg text-text-secondary">
-              Upload an old bank statement and we'll sort every spend into categories like Food, Bills and Shopping.
+              Upload your statement to see how much you spent through each UPI app, and who it went to.
             </p>
 
             <button
@@ -102,13 +145,29 @@ export const ImportStatementPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[28px]" aria-hidden="true">upload_file</span>
               </span>
               <span className="text-body-lg font-medium">Choose your statement</span>
-              <span className="text-body-sm text-text-secondary">CSV, Excel (.xlsx) or PDF · up to 15 MB</span>
+              <span className="text-body-sm text-text-secondary">PDF, Excel or CSV · up to 15 MB</span>
             </button>
             <input ref={inputRef} type="file" accept={ACCEPT} onChange={onFile} className="hidden" />
 
             {error && (
               <p role="alert" className="mt-4 rounded-2xl bg-pastel-red/70 px-4 py-3 text-body-sm text-status-error">{error}</p>
             )}
+
+            <div className="mt-6">
+              <h2 className="text-body-lg font-semibold">What to upload</h2>
+              <ul className="mt-2 space-y-3 text-body-sm">
+                <li>
+                  <p className="font-medium text-text-primary">Bank statement</p>
+                  <p className="text-text-secondary">Everything you spent. Download it from your bank's app or net banking.</p>
+                </li>
+                <li>
+                  <p className="font-medium text-text-primary">Google Pay, PhonePe or Paytm statement</p>
+                  <p className="text-text-secondary">
+                    Shows exactly which app you paid with. Banks often leave that out. Upload both and each payment is still counted once.
+                  </p>
+                </li>
+              </ul>
+            </div>
 
             <div className="mt-6 flex items-start gap-3 rounded-2xl bg-surface-container-high px-4 py-3">
               <span className="material-symbols-outlined text-status-success text-[22px] mt-0.5" aria-hidden="true">lock</span>
@@ -117,9 +176,6 @@ export const ImportStatementPage: React.FC = () => {
               </p>
             </div>
 
-            <p className="mt-5 text-metadata text-text-metadata">
-              Tip: download a statement for the last few months from your bank's app or net banking. Scanned images aren't supported.
-            </p>
           </>
         )}
 
@@ -133,7 +189,7 @@ export const ImportStatementPage: React.FC = () => {
           >
             <h1 className="text-headline-lg font-semibold tracking-tight">This PDF is locked</h1>
             <p className="mt-2 text-body-lg text-text-secondary">
-              Banks usually protect statements with a password, often your date of birth or customer ID. It's used only on this phone to open the file.
+              This is the password for the file, not your bank login or UPI PIN. It's used only on this phone to open the statement.
             </p>
             <input
               type="password"
@@ -146,6 +202,14 @@ export const ImportStatementPage: React.FC = () => {
               className="mt-6 h-14 w-full rounded-2xl border border-outline-variant bg-surface-container px-4 text-body-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
             {step.wrong && <p role="alert" className="mt-2 text-body-sm text-status-error">That password didn't work. Please try again.</p>}
+            <div className="mt-4 rounded-2xl bg-surface-container-high px-4 py-3 text-body-sm">
+              <p className="font-medium text-text-primary">SBI account statement sent by email</p>
+              <p className="mt-0.5 text-text-secondary">
+                Usually the last 5 digits of your registered mobile number, then your date of birth as DDMMYY. For a mobile ending in 43210 and a birth date of 9 May 2001, that's 43210090501.
+              </p>
+              <p className="mt-3 font-medium text-text-primary">Any other statement, or if that doesn't work</p>
+              <p className="mt-0.5 text-text-secondary">The email or app you got the statement from tells you its password.</p>
+            </div>
             <button type="submit" disabled={!password} className="mt-5 w-full h-[54px] btn-primary text-body-lg disabled:opacity-40 cursor-pointer">
               Unlock and continue
             </button>
@@ -177,11 +241,29 @@ export const ImportStatementPage: React.FC = () => {
               {step.added.toLocaleString('en-IN')} new transactions · {fmtDate(step.summary.startDate)} – {fmtDate(step.summary.endDate)}
               {step.duplicates > 0 && ` · ${step.duplicates.toLocaleString('en-IN')} already added`}
             </p>
+            {step.app && step.appsMatched > 0 && (
+              <p className="mt-1 text-body-sm text-text-secondary">
+                {step.appsMatched.toLocaleString('en-IN')} payments from your bank statement are now marked as {step.app}.
+              </p>
+            )}
+            <StatementCheck check={step.check} />
+            {step.planCreated && (
+              <p className="mt-3 text-body-sm text-text-secondary">
+                We set your monthly plan to what you usually spend. Lower it in Budget to start saving.
+              </p>
+            )}
 
             <div className="mt-6 ui-card p-5">
               <p className="text-metadata text-text-secondary">Total spent</p>
               <p className="text-[32px] leading-10 font-semibold tracking-tight"><Amount value={step.summary.totalSpent} /></p>
-              <div className="mt-4 space-y-3">
+              {step.summary.sources && step.summary.sources.length > 0 && (
+                <>
+                  <h2 className="mt-4 mb-1 text-body-sm font-semibold">By UPI app</h2>
+                  <SpendingByApp sources={step.summary.sources} />
+                </>
+              )}
+              <h2 className="mt-4 text-body-sm font-semibold">By category</h2>
+              <div className="mt-3 space-y-3">
                 {step.summary.categories.slice(0, 5).map((c) => (
                   <div key={c.category}>
                     <div className="flex justify-between text-body-sm">
@@ -205,6 +287,13 @@ export const ImportStatementPage: React.FC = () => {
               className="mt-6 w-full h-[54px] btn-primary text-body-lg font-semibold cursor-pointer"
             >
               See it on Home
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep({ kind: 'pick' })}
+              className="mt-3 h-11 text-body-sm font-medium text-text-secondary cursor-pointer"
+            >
+              {step.app ? 'Add another statement' : 'Add your UPI app statement'}
             </button>
           </div>
         )}

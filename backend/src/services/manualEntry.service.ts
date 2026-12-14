@@ -3,6 +3,7 @@ import { db } from '../db/database.js';
 import { type Transaction, type TransactionType, type Category } from '../types/index.js';
 import { TransactionService } from './transaction.service.js';
 import { CategorizationService } from './categorization.service.js';
+import { todayInIndia } from '../utils/dates.js';
 
 export const MANUAL_PROVIDER_ID = 'manual';
 
@@ -48,7 +49,7 @@ export class ManualEntryService {
   }
 
   /** Validates and stores one hand-entered transaction. `today` is injectable for tests. */
-  public static async add(userId: number, input: ManualEntryInput, today: string = new Date().toISOString().slice(0, 10)): Promise<Transaction> {
+  public static async add(userId: number, input: ManualEntryInput, today: string = todayInIndia()): Promise<Transaction> {
     const amount = typeof input.amount === 'number' ? Math.round(input.amount * 100) / 100 : NaN;
     if (!isFinite(amount) || amount <= 0 || amount > 1e9) {
       throw new ManualEntryError('Enter an amount greater than zero.');
@@ -92,7 +93,7 @@ export class ManualEntryService {
    * The date the app should open on: the user's most recent transaction, but never
    * a future date. A user with no transactions gets today.
    */
-  public static async anchorDate(userId: number, today: string = new Date().toISOString().slice(0, 10)): Promise<string> {
+  public static async anchorDate(userId: number, today: string = todayInIndia()): Promise<string> {
     const row = await db.queryOne<{ d: string | null }>(
       `SELECT CAST(MAX(transaction_date) AS TEXT) AS d FROM transactions WHERE user_id = $1 AND transaction_date <= $2`,
       [userId, today]

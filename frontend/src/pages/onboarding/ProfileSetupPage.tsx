@@ -80,7 +80,7 @@ export const ProfileSetupPage: React.FC = () => {
         <header className="w-full px-margin-mobile pt-4 pb-6 flex flex-col gap-6">
           <div className="flex items-center justify-center w-full">
             <span className="font-headline-md text-headline-md text-text-primary font-bold tracking-tight">
-              Spend Analysis
+              Traceit Money
             </span>
           </div>
           <div className="flex flex-col gap-2">

@@ -211,7 +211,7 @@ export const AnalyticsPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
-              Spend Analysis
+              Traceit Money
             </h1>
           </div>
         </div>

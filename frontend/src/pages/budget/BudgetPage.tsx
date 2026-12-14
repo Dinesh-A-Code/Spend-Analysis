@@ -6,6 +6,7 @@ import type { BudgetOverview, BudgetStatusItem, AIInsight } from '../../types/in
 import { useAnchorDate } from '../../services/anchorDate.js';
 import { useOnRefresh } from '../../services/refresh.js';
 import { LoadError } from '../../components/common/LoadError.js';
+import { MonthPaceNote } from '../../components/dashboard/MonthPaceNote.js';
 import { BellButton } from '../../components/notifications/NotificationPanel.js';
 
 export const BudgetPage: React.FC = () => {
@@ -102,10 +103,15 @@ export const BudgetPage: React.FC = () => {
 
   const totalPct = totalBudget > 0 ? Math.min(100, Math.round((totalSpent / totalBudget) * 100)) : 0;
 
-  // Find top alert insight
-  const alertInsight = insights.find(
-    (i) => i.insight_type === 'Alert' || i.category.toLowerCase().includes('plan')
-  );
+  const monthStart = budgetOverview?.pace?.month ?? anchor;
+  const monthLabel = monthStart
+    ? new Date(`${monthStart.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    : 'This month';
+
+  // The category furthest past its plan
+  const alertInsight = insights
+    .filter((i) => i.insight_type === 'Alert' && i.insight_text.includes('spending plan'))
+    .sort((a, b) => Number(b.trigger_metric_value ?? 0) - Number(a.trigger_metric_value ?? 0))[0];
 
   return (
     <div className="flex flex-col flex-1 w-full antialiased pb-12">
@@ -114,7 +120,7 @@ export const BudgetPage: React.FC = () => {
         <div className="flex items-center gap-3">
           <div>
             <h1 className="text-headline-md font-headline-md font-bold text-on-surface">
-              Spend Analysis
+              Traceit Money
             </h1>
           </div>
         </div>
@@ -134,7 +140,7 @@ export const BudgetPage: React.FC = () => {
             <span className="material-symbols-outlined text-base text-accent-insight-blue">
               calendar_month
             </span>
-            <span className="font-medium">August 2026</span>
+            <span className="font-medium">{monthLabel}</span>
           </div>
         </div>
 
@@ -182,6 +188,8 @@ export const BudgetPage: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {budgetOverview && <MonthPaceNote overview={budgetOverview} />}
         </div>
 
         {/* Insight Banner */}

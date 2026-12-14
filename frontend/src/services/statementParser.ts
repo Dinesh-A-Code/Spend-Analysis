@@ -1,9 +1,14 @@
+import { detectUpiApp, readAppStatement, type UpiApp } from './upiAppStatement.js';
+import { readXls } from './xlsReader.js';
+
 /**
- * Reads a bank statement (CSV, Excel .xlsx or text PDF) into plain transactions, entirely on
- * the device. Only the extracted rows are ever sent to the server, never the file or its password.
+ * Reads a statement (CSV, Excel or text PDF) into plain transactions, entirely on the device.
+ * Only the extracted rows are ever sent to the server, never the file or its password.
  *
- * Every format is first turned into rows of positioned cells; one extractor then finds the
- * header (Date / Narration / Withdrawal / Deposit / Balance ...) and reads the rows under it.
+ * Every format is first turned into rows of positioned cells. For a bank statement, one extractor then
+ * finds the header (Date / Narration / Withdrawal / Deposit / Balance ...) and reads the rows under it, and
+ * the bank's own running balance is used to check the result. Google Pay, PhonePe and Paytm statements
+ * are recognised by their titles and read by upiAppStatement.ts.
  */
 
 export type TxType = 'Debit' | 'Credit';
@@ -15,6 +20,19 @@ export interface ParsedTransaction {
   type: TxType;
   /** How many identical rows came earlier in the file, so repeated purchases stay distinct */
   occurrence: number;
+  /** The 12-digit UPI reference, when the file lists it apart from the description */
+  ref?: string;
+}
+
+export interface ParsedStatement {
+  transactions: ParsedTransaction[];
+  /** The UPI app this statement came from; null for a bank statement */
+  app: UpiApp | null;
+  /**
+   * How the reading compares with the bank's own figures: `compared` rows could be checked against the running
+   * balance (or the app's printed totals) and `matched` agreed. Both are 0 when the file has nothing to check against.
+   */
+  check: { compared: number; matched: number };
 }
 
 /** A piece of text and the horizontal span [x, x2] it occupies (column index for sheets, points for PDFs). */
@@ -22,6 +40,8 @@ export interface Cell {
   text: string;
   x: number;
   x2: number;
+  /** Height on the page, falling from the first page to the last (PDF only) */
+  y?: number;
 }
 export type Row = Cell[];
 
@@ -92,7 +112,7 @@ export function parseAmount(text: string): ParsedAmount | null {
   let negative = false;
   let drcr: 'Dr' | 'Cr' | null = null;
 
-  const suffix = t.match(/\s*(dr|cr|debit|credit)\.?$/i);
+  const suffix = t.match(/\s*\(?(dr|cr|debit|credit)\.?\)?\.?$/i);
   if (suffix) {
     drcr = suffix[1].toLowerCase().startsWith('d') ? 'Dr' : 'Cr';
     t = t.slice(0, suffix.index).trim();
@@ -117,13 +137,22 @@ export function parseAmount(text: string): ParsedAmount | null {
 
 /* ------------------------------------ CSV / sheets ------------------------------------ */
 
-/** Quote-aware CSV reader. The delimiter (comma, semicolon or tab) is picked from the first lines. */
+/** Quote-aware CSV reader. The delimiter is the one that reveals a statement header, else the most common one. */
 export function parseCsv(text: string): string[][] {
-  const clean = text.replace(/^﻿/, '');
+  const clean = text.replace(/^\ufeff/, '');
   const sample = clean.split(/\r?\n/).slice(0, 20).join('\n');
   const count = (ch: string) => (sample.match(new RegExp(ch === '\t' ? '\\t' : `\\${ch}`, 'g')) || []).length;
-  const delimiter = [',', ';', '\t'].sort((a, b) => count(b) - count(a))[0];
+  const delimiters = [',', ';', '\t', '|'].sort((a, b) => count(b) - count(a));
+  if (count(delimiters[1]) > 0) {
+    for (const d of delimiters) {
+      const rows = splitCsv(clean, d);
+      if (sheetToRows(rows.slice(0, 60)).some((r) => detectHeader(r))) return rows;
+    }
+  }
+  return splitCsv(clean, delimiters[0]);
+}
 
+function splitCsv(clean: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -134,7 +163,7 @@ export function parseCsv(text: string): string[][] {
       if (c === '"' && clean[i + 1] === '"') { field += '"'; i++; }
       else if (c === '"') quoted = false;
       else field += c;
-    } else if (c === '"') quoted = true;
+    } else if (c === '"' && field.trim() === '') { quoted = true; field = ''; } // a quote inside a value is just text
     else if (c === delimiter) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && clean[i + 1] === '\n') i++;
@@ -164,16 +193,21 @@ export function sheetToRows(matrix: SheetValue[][]): Row[] {
 
 /* ------------------------------------- extraction ------------------------------------- */
 
-type Role = 'date' | 'desc' | 'debit' | 'credit' | 'amount' | 'balance' | 'drcr' | 'other';
+type Role = 'date' | 'desc' | 'debit' | 'credit' | 'amount' | 'balance' | 'drcr' | 'ref' | 'vpa' | 'other';
 interface Column { role: Role; x: number; x2: number }
 
 function roleOf(raw: string): Role {
   const t = raw.toLowerCase().replace(/[._]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (/^(dr ?\/ ?cr|cr ?\/ ?dr|txn type|transaction type|type)$/.test(t)) return 'drcr';
-  if (/balance/.test(t)) return 'balance';
-  if (/withdraw|debit|paid out|money out|\bdr\b/.test(t)) return 'debit';
-  if (/deposit|credit|paid in|money in|\bcr\b/.test(t)) return 'credit';
-  if (/narration|description|particulars|remarks|details|transaction/.test(t) && !/date|type|id|no\b/.test(t)) return 'desc';
+  if (/^(dr ?[/|] ?cr|cr ?[/|] ?dr|txn type|transaction type|type)$/.test(t)) return 'drcr';
+  if (/balance|^bal\b/.test(t)) return 'balance';
+  const out = /withdraw|debit|paid out|money out|\bdr\b/.test(t);
+  const inn = /deposit|credit|paid in|money in|\bcr\b/.test(t);
+  if (out && inn) return 'amount'; // one column for both, e.g. "Withdrawal (Dr)/ Deposit (Cr)"
+  if (out) return 'debit';
+  if (inn) return 'credit';
+  if (/upi id/.test(t)) return 'vpa';
+  if (/\b(ref|reference|utr|rrn)\b/.test(t)) return 'ref';
+  if (/narration|description|particulars|remarks|details|transaction/.test(t) && !/date|type|\bid\b|\bno\b/.test(t)) return 'desc';
   if (/\bdate\b/.test(t)) return /value|valu/.test(t) ? 'other' : 'date';
   if (/\bamount\b|\bamt\b/.test(t)) return 'amount';
   return 'other';
@@ -183,6 +217,11 @@ function roleOf(raw: string): Role {
 function detectHeader(row: Row): Column[] | null {
   const columns: Column[] = row.map((c) => ({ role: roleOf(c.text), x: c.x, x2: c.x2 }));
   const has = (r: Role) => columns.some((c) => c.role === r);
+  if (!has('date')) {
+    // Some files only have a value date
+    const i = row.findIndex((c) => /^value? ?date$/i.test(c.text.trim()));
+    if (i >= 0) columns[i].role = 'date';
+  }
   if (!has('date') || !(has('debit') || has('credit') || has('amount'))) return null;
   // First column of each role wins; later duplicates (e.g. a second "Date") are ignored
   const seen = new Set<Role>();
@@ -192,6 +231,33 @@ function detectHeader(row: Row): Column[] | null {
     seen.add(c.role);
     return c;
   });
+}
+
+const HEADER_WORDS = new Set(
+  ('value valu val txn tran trans transaction posting post date dat dt narration description particulars remarks details cheque chq ' +
+    'check ref reference no number id instrument withdrawal withdrawals deposit deposits debit debits credit credits dr cr amount amt ' +
+    'balance bal closing running available inr rs type mode branch code sol time s sl sr utr upi and in').split(' ')
+);
+const isHeaderLike = (row: Row) =>
+  row.every((c) => (c.text.toLowerCase().match(/[a-z]+/g) ?? []).every((w) => HEADER_WORDS.has(w)) && !/\d/.test(c.text));
+
+/** A header printed over two or three lines ("Withdrawal" above "Amount (INR)") is stacked back into one. */
+function headerAt(rows: Row[], i: number): { columns: Column[]; next: number } | null {
+  let best: { columns: Column[]; next: number } | null = null;
+  const merged: Row = rows[i].map((c) => ({ ...c }));
+  for (let n = i; n < Math.min(i + 3, rows.length); n++) {
+    if (n > i) {
+      if (rows[n][0].y === undefined || !isHeaderLike(rows[i]) || !isHeaderLike(rows[n]) || rows[n - 1][0].y! - rows[n][0].y! > 25) break;
+      for (const c of rows[n]) {
+        const over = merged.find((m) => Math.min(m.x2, c.x2) - Math.max(m.x, c.x) > 0);
+        if (over) { over.text += ` ${c.text}`; over.x = Math.min(over.x, c.x); over.x2 = Math.max(over.x2, c.x2); }
+        else merged.push({ ...c });
+      }
+    }
+    const columns = detectHeader(merged);
+    if (columns) best = { columns, next: n + 1 };
+  }
+  return best;
 }
 
 function assignRole(cell: Cell, columns: Column[]): Role {
@@ -212,88 +278,258 @@ function assignRole(cell: Cell, columns: Column[]): Role {
   return best ? best.role : 'other';
 }
 
-const SKIP_DESC = /opening balance|closing balance|brought forward|carried forward|\bb\/f\b|\bc\/f\b|^total\b|statement summary|page \d+/i;
+const SKIP_DESC = /(opening|closing) balance|balance (brought |carried )?forward|brought forward|carried forward|\bb\/f\b|\bc\/f\b|^(grand |page |sub ?)?total\b|statement summary|page \d+/i;
 
-interface Draft { date: string; description: string; amount: number; type: TxType; balance: number | null }
+interface Draft {
+  date: string;
+  description: string;
+  amount: number;
+  type: TxType;
+  balance: number | null;
+  /** False when nothing in the row says whether money came in or went out */
+  sure: boolean;
+  ref?: string;
+}
 
-function finish(drafts: Draft[]): ParsedTransaction[] {
+const round = (n: number) => Math.round(n * 100) / 100;
+const same = (a: number, b: number) => Math.abs(a - b) < 0.006;
+const signed = (d: Draft) => (d.type === 'Debit' ? -d.amount : d.amount);
+
+/**
+ * Checks the rows against the running balance the bank printed. Where the balance shows that a row went the
+ * other way (money in, not out), the balance is believed. Works for oldest-first and newest-first files.
+ */
+function reconcile(drafts: Draft[]): { compared: number; matched: number } {
+  const before = (i: number, step: 1 | -1) => drafts[i - step]?.balance ?? null;
+  const agrees = (i: number, step: 1 | -1, flip = false) => {
+    const prev = before(i, step);
+    const d = drafts[i];
+    return prev !== null && d.balance !== null && same(round(prev + (flip ? -1 : 1) * signed(d)), d.balance);
+  };
+  const score = (step: 1 | -1) => drafts.reduce((n, _d, i) => n + (agrees(i, step) || agrees(i, step, true) ? 1 : 0), 0);
+  const step = score(1) >= score(-1) ? 1 : -1;
+
+  let compared = 0;
+  let matched = 0;
+  drafts.forEach((d, i) => {
+    if (before(i, step) === null || d.balance === null) return;
+    compared++;
+    if (agrees(i, step)) matched++;
+    else if (agrees(i, step, true)) { d.type = d.type === 'Debit' ? 'Credit' : 'Debit'; matched++; }
+  });
+  return { compared, matched };
+}
+
+function finish(drafts: Draft[]): { transactions: ParsedTransaction[]; check: ParsedStatement['check'] } {
+  const check = reconcile(drafts);
   const seen = new Map<string, number>();
-  return drafts.map((d) => {
+  const transactions = drafts.map((d) => {
     const description = d.description.replace(/\s+/g, ' ').trim();
     const key = `${d.date}|${d.amount.toFixed(2)}|${d.type}|${description.toLowerCase()}`;
     const occurrence = seen.get(key) ?? 0;
     seen.set(key, occurrence + 1);
-    return { date: d.date, description, amount: d.amount, type: d.type, occurrence };
+    return { date: d.date, description, amount: d.amount, type: d.type, occurrence, ...(d.ref ? { ref: d.ref } : {}) };
   }).filter((t) => t.description.length > 0);
+  return { transactions, check };
+}
+
+/** What sits between two headers: transactions, and loose lines of wrapped narration that belong to one of them. */
+type Item =
+  | { kind: 'tx'; draft: Draft; y?: number; x2: number; above: number }
+  | { kind: 'text'; text: string; y: number; x: number; x2: number }
+  | { kind: 'break' };
+
+const median = (n: number[]) => [...n].sort((a, b) => a - b)[Math.floor(n.length / 2)] ?? 0;
+
+/**
+ * Gives every wrapped PDF line back to its transaction. Most banks start the narration on the dated line and wrap
+ * downwards; some centre the date against the narration, so part of it is printed above the date.
+ */
+function attachWrappedLines(items: Item[], descX: number) {
+  const keep = items.filter((i) => i.kind !== 'text' || (i.x > descX - 6 && i.x < descX + 60));
+  const runs = keep.reduce((n, i, k) => n + (i.kind === 'break' && keep[k + 1] && keep[k + 1].kind !== 'break' ? 1 : 0), 0);
+  const leading = keep.reduce((n, i, k) => n + (i.kind === 'break' && keep[k + 1]?.kind === 'text' ? 1 : 0), 0);
+  let centred = runs > 0 && leading / runs > 0.3;
+  const txGaps: number[] = [];
+  keep.forEach((i, k) => {
+    const next = keep[k + 1];
+    if (i.kind === 'tx' && next?.kind === 'text') txGaps.push(i.y! - next.y);
+  });
+  const pitch = median(txGaps);
+  if (!centred) {
+    // Page 1 may open with a short narration: lines that sit closer to the next dated row give it away too
+    let up = 0;
+    let all = 0;
+    keep.forEach((i, k) => {
+      const prev = keep[k - 1];
+      const next = keep[k + 1];
+      if (i.kind !== 'text' || next?.kind !== 'tx' || !prev || prev.kind === 'break') return;
+      all++;
+      if (i.y - next.y! < prev.y! - i.y - 0.5) up++;
+    });
+    centred = all > 5 && up / all > 0.1;
+  }
+
+  // Lines of one transaction, top to bottom, with the dated line among them
+  const parts = new Map<Draft, Array<{ text: string; x2: number }>>();
+  const list = (t: Extract<Item, { kind: 'tx' }>) => {
+    if (!parts.has(t.draft)) parts.set(t.draft, [{ text: t.draft.description, x2: t.x2 }]);
+    return parts.get(t.draft)!;
+  };
+  let last: Extract<Item, { kind: 'tx' }> | null = null;
+  let pending: Array<Extract<Item, { kind: 'text' }>> = [];
+  let broke = true;
+
+  const settle = (next: Extract<Item, { kind: 'tx' }> | null) => {
+    let below = 0; // how many pending lines belong to the transaction above them
+    if (last && !broke) {
+      const ys = [last.y!, ...pending.map((p) => p.y), ...(next ? [next.y!] : [])];
+      const gaps = ys.slice(1).map((y, i) => ys[i] - y);
+      if (centred && next && pending.length) {
+        const widest = Math.max(...gaps);
+        below = widest > Math.min(...gaps) * 1.15 ? gaps.indexOf(widest) : Math.min(pending.length, last.above);
+      } else {
+        while (below < pending.length && gaps[below] <= pitch * 1.6 + 0.5) below++;
+      }
+      for (const p of pending.slice(0, below)) list(last).push(p);
+    }
+    if (next) {
+      const above = centred ? pending.slice(below) : [];
+      next.above = above.length;
+      if (above.length) list(next).unshift(...above);
+    }
+    pending = [];
+  };
+  for (const item of keep) {
+    if (item.kind === 'text') pending.push(item);
+    else if (item.kind === 'tx') { settle(item); last = item; broke = false; }
+    else { settle(null); broke = true; }
+  }
+  settle(null);
+
+  // A bank that cuts lines at a fixed width splits words ("PAYM" / "ENT"); one that wraps at spaces does not
+  const wrapped = [...parts.values()].filter((l) => l.length > 1);
+  const heads = wrapped.flatMap((l) => l.slice(0, -1));
+  const right = Math.max(0, ...heads.map((h) => h.x2));
+  const longest = Math.max(0, ...heads.map((h) => h.text.length));
+  const fixedWidth = heads.length > 4 && heads.filter((h) => h.text.length >= longest - 1 || h.x2 >= right - 4).length / heads.length > 0.75;
+  for (const [draft, l] of parts) {
+    draft.description = l.slice(1).reduce((text, part, i) => {
+      // Otherwise a word was cut only if it could not have fitted on one line by itself
+      const line = l[i].text;
+      const word = line.split(' ').pop()!.length + part.text.split(' ')[0].length;
+      const full = line.length >= longest * 0.9 || l[i].x2 >= right - 8;
+      return text + (line && (fixedWidth || (full && word > longest)) ? '' : ' ') + part.text;
+    }, l[0].text);
+  }
 }
 
 /** Read rows under a recognised header. Headers may repeat (one per PDF page). */
-function extractWithHeader(rows: Row[]): ParsedTransaction[] {
+function extractWithHeader(rows: Row[]): ReturnType<typeof finish> {
+  const items: Item[] = [];
   const drafts: Draft[] = [];
+  const descXs: number[] = [];
   let columns: Column[] | null = null;
   let prevBalance: number | null = null;
+  let lastDate: string | null = null;
+  let minus = false;
 
-  for (const row of rows) {
-    const header = detectHeader(row);
-    if (header) { columns = header; continue; }
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const header = headerAt(rows, i);
+    if (header) {
+      columns = header.columns;
+      i = header.next - 1;
+      items.push({ kind: 'break' });
+      continue;
+    }
     if (!columns) continue;
+    const isPdf = row[0].y !== undefined;
+    if (isPdf && isHeaderLike(row)) continue; // a leftover half of a stacked header
 
-    const byRole: Partial<Record<Role, string[]>> = {};
-    for (const cell of row) (byRole[assignRole(cell, columns)] ??= []).push(cell.text);
-    const text = (r: Role) => (byRole[r] ?? []).join(' ').trim();
+    const cells: Partial<Record<Role, Cell[]>> = {};
+    for (const cell of row) (cells[assignRole(cell, columns)] ??= []).push(cell);
+    const text = (r: Role) => (cells[r] ?? []).map((c) => c.text).join(' ').trim();
 
-    let dateText = text('date');
     let desc = text('desc');
-    const lead = readLeadingDate(dateText);
-    if (lead && lead.rest) { desc = `${lead.rest} ${desc}`.trim(); dateText = lead.date; }
-    const date = lead?.date ?? null;
-
-    if (!date) {
-      // A wrapped narration line: no date, just more description for the previous row
-      const last = drafts[drafts.length - 1];
-      if (last && desc && !text('debit') && !text('credit') && !text('amount') && !SKIP_DESC.test(desc)) {
-        last.description += ` ${desc}`;
-      }
-      continue;
-    }
-    if (SKIP_DESC.test(desc) && !text('debit') && !text('credit')) {
-      const b = parseAmount(text('balance'));
-      if (b) prevBalance = b.negative ? -b.value : b.value;
-      continue;
-    }
-    if (!desc) desc = (byRole.other ?? []).join(' ').trim();
-
     const debit = parseAmount(text('debit'));
     const credit = parseAmount(text('credit'));
-    const single = parseAmount(text('amount'));
+    const singleText = text('amount');
+    const single = parseAmount(singleText);
+    const hasMoney = [debit, credit, single].some((m) => m !== null && m.value > 0);
     const balanceParsed = parseAmount(text('balance'));
-    const balance = balanceParsed ? (balanceParsed.negative ? -balanceParsed.value : balanceParsed.value) : null;
-    const flag = text('drcr').toLowerCase();
+    const balance = balanceParsed ? (balanceParsed.negative || balanceParsed.drcr === 'Dr' ? -balanceParsed.value : balanceParsed.value) : null;
+
+    let lead = readLeadingDate(text('date'));
+    if (!lead && hasMoney && isPdf && /^\d{1,2}[-/ .]([A-Za-z]{3}|\d{1,2})[-/ .]?$/.test(text('date'))) {
+      // "01 Dec" with the year wrapped onto the next line
+      for (const below of rows.slice(i + 1, i + 3)) {
+        const year = below.find((c) => assignRole(c, columns!) === 'date')?.text ?? '';
+        if (/^\d{4}$/.test(year)) { lead = readLeadingDate(`${text('date')} ${year}`.replace(/[-/ .]+/g, ' ')); break; }
+      }
+    }
+    if (lead && lead.rest && !readLeadingDate(lead.rest) && !/^\d{1,2}:\d{2}/.test(lead.rest)) desc = `${lead.rest} ${desc}`.trim();
+    const inDesc = readLeadingDate(desc);
+    if (inDesc?.rest && isPdf) desc = inDesc.rest; // a value date that slid into the narration
+
+    if (SKIP_DESC.test(desc) && !hasMoney) {
+      if (balance !== null) prevBalance = balance;
+      continue;
+    }
 
     let amount = 0;
-    let type: TxType | null = null;
-    if (debit && debit.value > 0) { amount = debit.value; type = 'Debit'; }
-    else if (credit && credit.value > 0) { amount = credit.value; type = 'Credit'; }
+    let type: TxType = 'Debit';
+    let sure = true;
+    if (debit && debit.value > 0) { amount = debit.value; type = debit.drcr === 'Cr' ? 'Credit' : 'Debit'; }
+    else if (credit && credit.value > 0) { amount = credit.value; type = credit.drcr === 'Dr' ? 'Debit' : 'Credit'; }
     else if (single && single.value > 0) {
       amount = single.value;
+      const flag = text('drcr').toLowerCase().replace(/\W/g, '');
       if (single.drcr) type = single.drcr === 'Dr' ? 'Debit' : 'Credit';
       else if (/^(dr|debit|d)$/.test(flag)) type = 'Debit';
       else if (/^(cr|credit|c)$/.test(flag)) type = 'Credit';
-      else if (single.negative) type = 'Debit';
-      else if (balance !== null && prevBalance !== null) type = balance < prevBalance ? 'Debit' : 'Credit';
-      else type = 'Debit';
+      else if (single.negative) { type = 'Debit'; minus = true; }
+      else if (/^\s*\+/.test(singleText)) type = 'Credit';
+      else if (balance !== null && prevBalance !== null && same(Math.abs(balance - prevBalance), amount)) type = balance < prevBalance ? 'Debit' : 'Credit';
+      else { sure = false; type = /\/cr\/|^by /i.test(desc) ? 'Credit' : 'Debit'; }
+    }
+
+    let date = lead?.date ?? null;
+    // Some banks print the date only on the first row of each day. Totals also have no date, so such a row
+    // only counts when it fits the running balance.
+    if (!date && amount > 0 && lastDate && balance !== null && prevBalance !== null &&
+        (same(round(prevBalance - amount), balance) || same(round(prevBalance + amount), balance))) date = lastDate;
+
+    if (!date) {
+      if (hasMoney || !desc || SKIP_DESC.test(desc)) continue;
+      const cell = cells.desc![0];
+      if (isPdf) items.push({ kind: 'text', text: desc, y: cell.y!, x: cell.x, x2: cells.desc![cells.desc!.length - 1].x2 });
+      else if (drafts.length) drafts[drafts.length - 1].description += ` ${desc}`;
+      continue;
     }
     if (balance !== null) prevBalance = balance;
-    if (!type || amount <= 0) continue;
-    drafts.push({ date, description: desc, amount, type, balance });
+    if (amount <= 0) continue;
+    lastDate = date;
+
+    if (!desc && !isPdf) desc = text('other');
+    if (cells.vpa) desc = `${desc} · ${text('vpa')}`;
+    const ref = text('ref').match(/(?:^|\D)0*(\d{12})$/)?.[1];
+    const draft: Draft = { date, description: desc, amount, type, balance, sure, ref };
+    drafts.push(draft);
+    if (cells.desc && isPdf) descXs.push(cells.desc[0].x);
+    items.push({ kind: 'tx', draft, y: row[0].y, x2: cells.desc?.[cells.desc.length - 1].x2 ?? 0, above: 0 });
   }
+
+  // If money out carries a minus sign in this file, an amount without one is money in
+  if (minus) for (const d of drafts) if (!d.sure) d.type = 'Credit';
+  if (items.some((i) => i.kind === 'text')) attachWrappedLines(items, median(descXs));
   return finish(drafts);
 }
 
 /** No header found: a line that starts with a date and ends in money amounts. Debit/credit comes from Dr/Cr or the balance change. */
 const TRAILING_MONEY = /((?:\s+(?:₹|rs\.?|inr)?\s?-?\(?\d[\d,]*\.\d{2}\)?(?:\s?(?:dr|cr)\b\.?)?)+)\s*$/i;
 
-function extractWithoutHeader(rows: Row[]): ParsedTransaction[] {
+function extractWithoutHeader(rows: Row[]): ReturnType<typeof finish> {
   const drafts: Draft[] = [];
   let prevBalance: number | null = null;
 
@@ -336,23 +572,46 @@ function extractWithoutHeader(rows: Row[]): ParsedTransaction[] {
     else if (balance !== null && prevBalance !== null) type = balance < prevBalance ? 'Debit' : 'Credit';
     else type = 'Debit';
     if (balance !== null) prevBalance = balance;
-    drafts.push({ date: lead.date, description, amount: amount.value, type, balance });
+    drafts.push({ date: lead.date, description, amount: amount.value, type, balance, sure: Boolean(amount.drcr) });
   }
   return finish(drafts);
 }
 
-export function extractTransactions(rows: Row[]): ParsedTransaction[] {
-  const withHeader = extractWithHeader(rows);
-  const result = withHeader.length > 0 ? withHeader : extractWithoutHeader(rows);
-  if (result.length === 0) {
+/** Turns the rows of any supported file into transactions, or explains why it can't. */
+export function readStatement(rows: Row[], title = ''): ParsedStatement {
+  const app = rows.some((r) => r[0].y !== undefined) ? detectUpiApp(rows) : null;
+  let result: ParsedStatement;
+  if (app) {
+    const { payments, unread, totalsMatch } = readAppStatement(rows, app);
+    const seen = new Map<string, number>();
+    const transactions = payments.map((p) => {
+      const key = `${p.date}|${p.amount}|${p.type}|${p.description}`;
+      const occurrence = seen.get(key) ?? 0;
+      seen.set(key, occurrence + 1);
+      return { ...p, occurrence };
+    });
+    const agreed = unread === 0 && totalsMatch !== false;
+    const compared = totalsMatch === null && unread === 0 ? 0 : payments.length + unread;
+    result = { transactions, app, check: { compared, matched: agreed ? compared : payments.length - 1 } };
+  } else {
+    const withHeader = extractWithHeader(rows);
+    // Paytm's Excel file is a plain table; its title or file name says it is Paytm's
+    const paytm = /paytm/i.test(title) && rows.some((r) => r.some((c) => /^upi ref/i.test(c.text)) && detectHeader(r));
+    result = { ...(withHeader.transactions.length > 0 ? withHeader : extractWithoutHeader(rows)), app: paytm ? 'Paytm' : null };
+  }
+  if (result.transactions.length === 0) {
     throw new StatementError(
       "We couldn't find any transactions in this file. Make sure it's your bank's statement with dates and amounts, not a scanned image."
     );
   }
-  if (result.length > MAX_TRANSACTIONS) {
+  if (result.transactions.length > MAX_TRANSACTIONS) {
     throw new StatementError(`This statement has more than ${MAX_TRANSACTIONS.toLocaleString('en-IN')} transactions. Please upload a shorter period.`);
   }
   return result;
+}
+
+export function extractTransactions(rows: Row[]): ParsedTransaction[] {
+  return readStatement(rows).transactions;
 }
 
 /* --------------------------------------- PDF --------------------------------------- */
@@ -360,7 +619,7 @@ export function extractTransactions(rows: Row[]): ParsedTransaction[] {
 interface PdfTextItem { str: string; transform: number[]; width: number }
 
 /** Group a page's text fragments into lines (by height) and cells (by horizontal gaps). */
-export function pdfItemsToRows(items: PdfTextItem[]): Row[] {
+export function pdfItemsToRows(items: PdfTextItem[], page = 0): Row[] {
   const frags = items
     .filter((i) => i.str && i.str.trim() !== '')
     .map((i) => ({ text: i.str, x: i.transform[4], x2: i.transform[4] + Math.max(i.width, 1), y: i.transform[5] }));
@@ -381,58 +640,92 @@ export function pdfItemsToRows(items: PdfTextItem[]): Row[] {
       if (last && f.x - last.x2 < 6) {
         last.text += (f.x - last.x2 > 0.5 ? ' ' : '') + f.text;
         last.x2 = Math.max(last.x2, f.x2);
-      } else cells.push({ text: f.text, x: f.x, x2: f.x2 });
+      } else cells.push({ text: f.text, x: f.x, x2: f.x2, y: line[0].y - page * 10000 });
     }
     return cells.map((c) => ({ ...c, text: c.text.replace(/\s+/g, ' ').trim() }));
   });
 }
 
-async function pdfToRows(data: ArrayBuffer, password?: string): Promise<Row[]> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 
-  const task = pdfjs.getDocument({ data: new Uint8Array(data), password });
-  let doc;
+export async function pdfToRows(pdfjs: PdfJs, data: ArrayBuffer, password?: string): Promise<Row[]> {
+  const task = pdfjs.getDocument({ data: new Uint8Array(data), password, verbosity: 0 });
+  const rows: Row[] = [];
   try {
-    doc = await task.promise;
+    const doc = await task.promise;
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p);
+      const content = await page.getTextContent();
+      rows.push(...pdfItemsToRows(content.items as unknown as PdfTextItem[], p));
+    }
   } catch (e) {
     const err = e as { name?: string; code?: number };
     if (err?.name === 'PasswordException') throw new PasswordRequiredError(err.code === 2);
     throw new StatementError("We couldn't open this PDF. Try downloading the statement again from your bank.");
+  } finally {
+    await task.destroy();
   }
-
-  const rows: Row[] = [];
-  for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p);
-    const content = await page.getTextContent();
-    rows.push(...pdfItemsToRows(content.items as unknown as PdfTextItem[]));
+  if (rows.length === 0) {
+    throw new StatementError('This PDF is a scan or photo, so there is no text to read. Download the statement from your bank\'s app or net banking instead.');
   }
-  await task.destroy();
   return rows;
 }
 
 /* ------------------------------------ entry point ------------------------------------ */
 
-export async function parseStatementFile(file: File, password?: string): Promise<ParsedTransaction[]> {
-  if (file.size > MAX_FILE_BYTES) throw new StatementError('That file is too large (15 MB max).');
-  const name = file.name.toLowerCase();
+/** Some banks' ".xls" download is really a web page with a table in it. */
+function htmlToMatrix(html: string): string[][] {
+  const entity: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+  return [...html.matchAll(/<tr[\s>][\s\S]*?(?=<\/tr>|<tr[\s>]|$)/gi)].map(([tr]) =>
+    [...tr.matchAll(/<t[dh](?:\s[^>]*)?>([\s\S]*?)(?=<\/t[dh]>|<t[dh][\s>]|$)/gi)].map(([, cell]) =>
+      cell.replace(/<[^>]*>/g, ' ').replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_m, e: string) => entity[e]).trim()
+    )
+  );
+}
 
-  if (name.endsWith('.csv') || name.endsWith('.txt') || file.type === 'text/csv') {
-    return extractTransactions(sheetToRows(parseCsv(await file.text())));
-  }
+function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  return new TextDecoder().decode(bytes);
+}
 
-  if (name.endsWith('.xlsx')) {
-    const { default: readXlsxFile } = await import('read-excel-file/browser');
-    let sheets;
+/** The libraries that differ between the app and the tests. */
+export interface StatementLibraries {
+  pdf: () => Promise<PdfJs>;
+  xlsx: (data: ArrayBuffer) => Promise<Array<{ data: SheetValue[][] }>>;
+}
+
+/** Reads a file by what it contains, not by its name: banks often put the wrong ending on their downloads. */
+export async function parseStatementBytes(
+  name: string, data: ArrayBuffer, libraries: StatementLibraries, password?: string
+): Promise<ParsedStatement> {
+  if (data.byteLength > MAX_FILE_BYTES) throw new StatementError('That file is too large (15 MB max).');
+  const bytes = new Uint8Array(data);
+  const starts = (...b: number[]) => b.every((v, i) => bytes[i] === v);
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+
+  if (head.includes('%PDF-')) return readStatement(await pdfToRows(await libraries.pdf(), data, password));
+
+  let sheets: SheetValue[][][] | null = null;
+  if (starts(0x50, 0x4b, 0x03, 0x04)) {
     try {
-      sheets = await readXlsxFile(file);
+      sheets = (await libraries.xlsx(data)).map((s) => s.data);
     } catch {
       throw new StatementError("We couldn't read this Excel file. Try saving it as CSV and uploading that.");
     }
+  } else if (starts(0xd0, 0xcf, 0x11, 0xe0)) {
+    try {
+      sheets = readXls(bytes);
+    } catch {
+      sheets = null;
+    }
+    if (!sheets) throw new StatementError("We couldn't read this Excel file. If it has a password, remove it or save the file as CSV, then try again.");
+  }
+  if (sheets) {
+    const title = `${name} ${sheets.map((s) => s.slice(0, 5).flat().join(' ')).join(' ')}`;
     for (const sheet of sheets) {
       try {
-        return extractTransactions(sheetToRows(sheet.data as SheetValue[][]));
+        return readStatement(sheetToRows(sheet), title);
       } catch (e) {
         if (!(e instanceof StatementError)) throw e;
       }
@@ -440,13 +733,26 @@ export async function parseStatementFile(file: File, password?: string): Promise
     throw new StatementError("We couldn't find any transactions in this Excel file.");
   }
 
-  if (name.endsWith('.xls')) {
-    throw new StatementError('Older .xls files are not supported. Save it as .xlsx or CSV and try again.');
+  if (/\.(csv|txt|tsv|xls|xlsx|html?)$/i.test(name) || !head.includes('\0')) {
+    const text = decodeText(bytes);
+    const matrix = /<t(able|r)[\s>]/i.test(text.slice(0, 20000)) ? htmlToMatrix(text) : parseCsv(text);
+    return readStatement(sheetToRows(matrix), name);
   }
+  throw new StatementError('Please choose a PDF, Excel or CSV statement.');
+}
 
-  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-    return extractTransactions(await pdfToRows(await file.arrayBuffer(), password));
-  }
-
-  throw new StatementError('Please choose a CSV, Excel (.xlsx) or PDF statement.');
+export async function parseStatementFile(file: File, password?: string): Promise<ParsedStatement> {
+  if (file.size > MAX_FILE_BYTES) throw new StatementError('That file is too large (15 MB max).');
+  return parseStatementBytes(file.name, await file.arrayBuffer(), {
+    pdf: async () => {
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
+      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+      return pdfjs;
+    },
+    xlsx: async (data) => {
+      const { default: readXlsxFile } = await import('read-excel-file/browser');
+      return (await readXlsxFile(new Blob([data]))) as unknown as Array<{ data: SheetValue[][] }>;
+    },
+  }, password);
 }

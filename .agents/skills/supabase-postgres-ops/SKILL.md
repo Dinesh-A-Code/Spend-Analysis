@@ -1,7 +1,7 @@
 ---
 name: supabase-postgres-ops
 description: >-
-  Provides safe operational procedures for Spend Analysis Supabase PostgreSQL,
+  Provides safe operational procedures for Traceit Money Supabase PostgreSQL,
   including schema inspection, migrations, RLS verification, connection
   diagnostics, financial reconciliation, backups/checkpoints, and production
   database safety while preserving the application's approved data model.
@@ -11,7 +11,7 @@ description: >-
 
 ## 1. Production Architecture Overview
 
-The Spend Analysis production database is hosted on Supabase PostgreSQL, operating in direct connection with the Node.js/Express backend hosted on Render.
+The Traceit Money production database is hosted on Supabase PostgreSQL, operating in direct connection with the Node.js/Express backend hosted on Render.
 
 ```text
 +-------------------------------------------------------------------+
@@ -60,7 +60,7 @@ The Spend Analysis production database is hosted on Supabase PostgreSQL, operati
    - Revoking consent (`consent_granted = 0`) must never delete historical transactions.
    - Financial data deletion (`deleteFinancialData`) purges financial records for the requesting user while preserving their user record and never affecting other users.
 4. **Deterministic Calculation Reconciliations**:
-   - Database operations must preserve the established Spend Analysis dataset:
+   - Database operations must preserve the established Traceit Money dataset:
      - Row counts: 1 user, 1 account, 18 transactions, 5 budgets, 6 AI insights.
      - Daily spend (2026-08-31): `₹1,240`
      - August debits total: `₹12,700` (13 records)

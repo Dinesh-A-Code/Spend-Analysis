@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { db, initDatabase } from './database.js';
 
 export async function runSeed(): Promise<void> {
-  console.log('--- Seeding Spend Analysis Database ---');
+  console.log('--- Seeding Traceit Money Database ---');
   
   // Initialize schema first
   await initDatabase();

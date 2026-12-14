@@ -20,7 +20,7 @@ const GenericPlaceholder: React.FC<PlaceholderProps> = ({ title, icon, phase, de
           <span className="material-symbols-outlined text-text-primary text-2xl icon-filled">
             analytics
           </span>
-          <span className="font-headline-md font-bold text-text-primary">Spend Analysis</span>
+          <span className="font-headline-md font-bold text-text-primary">Traceit Money</span>
         </div>
         <button
           onClick={() => logout()}

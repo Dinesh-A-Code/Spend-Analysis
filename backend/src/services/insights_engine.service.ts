@@ -1,6 +1,8 @@
 import { db } from '../db/database.js';
 import { type AIInsight, type InsightType, type PaymentSource } from '../types/index.js';
 import { TransactionService } from './transaction.service.js';
+import { ManualEntryService } from './manualEntry.service.js';
+import { todayInIndia } from '../utils/dates.js';
 
 interface GeneratedInsight {
   category: string;
@@ -41,10 +43,22 @@ export class InsightsEngineService {
   }
 
   /**
-   * Deterministically evaluates the 6 mathematical heuristic rules from records
-   * and populates the ai_insights table.
+   * Brings the insights up to date with the user's own data: the month of their latest transaction. Called whenever
+   * transactions or spending plans change. A failure here must never undo the change that triggered it.
    */
-  public static async recalculateInsights(userId: number, anchorDate: string = '2026-08-31'): Promise<AIInsight[]> {
+  public static async refresh(userId: number, today: string = todayInIndia()): Promise<void> {
+    try {
+      await this.recalculateInsights(userId, await ManualEntryService.anchorDate(userId, today), today);
+    } catch (error) {
+      console.error('[Insights] Refresh failed:', (error as Error).message);
+    }
+  }
+
+  /**
+   * Deterministically evaluates the 6 mathematical heuristic rules from records
+   * and populates the ai_insights table. The "... today" insight is only made when the anchor date is today.
+   */
+  public static async recalculateInsights(userId: number, anchorDate: string = '2026-08-31', today: string = anchorDate): Promise<AIInsight[]> {
     const generated: GeneratedInsight[] = [];
 
     // Current Month range (M0)
@@ -233,6 +247,7 @@ export class InsightsEngineService {
       SELECT payment_source, SUM(amount) as spend
       FROM transactions
       WHERE user_id = $1 AND type = 'Debit' AND transaction_date >= $2 AND transaction_date <= $3
+        AND (payment_source <> 'Unknown/Other' OR LOWER(description) LIKE '%upi%')
       GROUP BY payment_source
     `, [userId, m0Start, m0End]);
 
@@ -263,7 +278,7 @@ export class InsightsEngineService {
     `, [userId, anchorDate]);
 
     const dailyGPayTotal = Number(dailyGPayRow?.total ?? 0);
-    if (dailyGPayTotal > 0) {
+    if (dailyGPayTotal > 0 && anchorDate === today) {
       const gpaySpend = Math.round(dailyGPayTotal);
       generated.push({
         category: 'General',
@@ -276,7 +291,13 @@ export class InsightsEngineService {
     // Clean up old active non-dismissed items to prevent duplicates
     await db.query('DELETE FROM ai_insights WHERE user_id = $1 AND is_dismissed = 0', [userId]);
 
+    // An insight the user dismissed stays gone until its numbers change
+    const dismissed = new Set(
+      (await db.queryAll<{ insight_text: string }>('SELECT insight_text FROM ai_insights WHERE user_id = $1 AND is_dismissed = 1', [userId])).map((r) => r.insight_text)
+    );
+
     for (const item of generated) {
+      if (dismissed.has(item.insight_text)) continue;
       await db.query(`
         INSERT INTO ai_insights (user_id, category, insight_text, insight_type, trigger_metric_value, is_dismissed)
         VALUES ($1, $2, $3, $4, $5, 0)

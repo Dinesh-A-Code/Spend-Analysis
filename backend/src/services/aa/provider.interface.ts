@@ -55,7 +55,7 @@ export interface IAAProvider {
   fetchFinancialData(params: FetchDataParams): Promise<RawFinancialData>;
 
   /**
-   * Normalizes vendor-specific financial transactions into Spend Analysis standard format.
+   * Normalizes vendor-specific financial transactions into Traceit Money standard format.
    */
   normalizeFinancialData(raw: RawFinancialData): NormalizedTransaction[];
 }

@@ -256,35 +256,11 @@
   .auth-sheen::after { display: none; }
 }
 
-/* ---------- Welcome screen visual: a ring of dashes that draws in, then breathes ---------- */
-.welcome-ring { animation: welcome-spin 60s linear infinite; transform-origin: 100px 100px; }
-@keyframes welcome-spin { to { transform: rotate(360deg); } }
-
-.welcome-dash {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: welcome-dash-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards,
-             welcome-dash-pulse 3.2s ease-in-out infinite;
-}
-@keyframes welcome-dash-in { to { stroke-dashoffset: 0; } }
-@keyframes welcome-dash-pulse {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.35; }
-}
-
-.welcome-core { animation: welcome-core 4s ease-in-out infinite; transform-origin: 100px 100px; }
-@keyframes welcome-core {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.06); }
-}
-
 /* Custom checkbox tick draws in */
 .check-tick { stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.05s; }
 .peer:checked ~ * .check-tick { stroke-dashoffset: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-ring, .welcome-core { animation: none; }
-  .welcome-dash { animation: none; stroke-dashoffset: 0; }
   .check-tick { transition: none; }
 }
 
@@ -293,42 +269,48 @@
 @keyframes auth-page-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .auth-page-in { animation: none; } }
 
-/* ---------- Welcome intro (dark, swipeable) ---------- */
+/* ---------- Logo opening ----------
+   Wallet appears, coin drops into the pocket, stitching runs round to the arrow.
+   Done at 2s; OpeningScreen rests on it until the first screen is ready, then fades. */
+.logo-play .logo-wallet { transform-origin: 120px 133px; animation: logo-wallet 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+.logo-play .logo-dip { animation: logo-dip 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.84s both; }
+.logo-play .logo-coin { animation: logo-drop 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) 0.42s both; }
+.logo-play .logo-settle { animation: logo-dip 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.84s both; }
+.logo-play .logo-thread { animation: logo-thread 0.82s cubic-bezier(0.5, 0, 0.25, 1) 1s both; }
+.logo-play .logo-tip { animation: logo-tip 0.34s cubic-bezier(0.16, 1, 0.3, 1) 1.66s both; }
+@keyframes logo-wallet { from { opacity: 0; transform: translateY(18px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes logo-drop { from { transform: translateY(-560px); } 84%, to { transform: none; } }
+@keyframes logo-dip { 0%, 100% { transform: none; } 30% { transform: translateY(5px); } }
+@keyframes logo-thread { from { stroke-dashoffset: 1.06; } to { stroke-dashoffset: 0; } }
+@keyframes logo-tip { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+.opening-leave { animation: opening-leave 0.35s cubic-bezier(0.4, 0, 0.6, 1) forwards; }
+@keyframes opening-leave { to { opacity: 0; } }
+
+.launch-logo { animation: anim-fade 0.3s ease 0.2s both; }
+
+/* ---------- Get Started page (swipeable) ---------- */
 .wl-scroll { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .wl-scroll::-webkit-scrollbar { display: none; }
 
-.wl-glow { position: absolute; border-radius: 9999px; filter: blur(80px); opacity: 0.55; }
-.wl-glow-a { width: 340px; height: 340px; top: -90px; left: -80px; background: #2563EB; animation: auth-drift-a 16s ease-in-out infinite; }
-.wl-glow-b { width: 320px; height: 320px; bottom: 10%; right: -110px; background: #7C3AED; opacity: 0.4; animation: auth-drift-b 19s ease-in-out infinite; }
+.wl-enter { animation: wl-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes wl-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-/* Elements wait hidden until their slide is active, then play */
-.wl-visual, .wl-copy { opacity: 0; transform: translateY(14px) scale(0.97); transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
-.wl-copy { transition-delay: 0.1s; }
-.wl-visual.wl-active, .wl-copy.wl-active { opacity: 1; transform: none; }
-
-.wl-ring { transform-origin: 100px 100px; animation: welcome-spin 50s linear infinite; }
-.wl-dash { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.wl-active .wl-dash { animation: welcome-dash-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-.wl-pop { transform-origin: 100px 100px; transform: scale(0); }
-.wl-active .wl-pop { animation: splash-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s forwards; }
-@keyframes splash-pop { to { transform: scale(1); } }
-
+/* Slide graphics wait until their slide is active, then play */
 .wl-bar { transform-origin: left; transform: scaleX(0); }
-.wl-active .wl-bar { animation: wl-bar 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.wl-active .wl-bar { animation: wl-bar 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 @keyframes wl-bar { to { transform: scaleX(1); } }
 
 .wl-grow { transform-origin: bottom; transform: scaleY(0); }
-.wl-active .wl-grow { animation: wl-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.wl-active .wl-grow { animation: wl-grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 @keyframes wl-grow { to { transform: scaleY(1); } }
 
 .wl-chip { opacity: 0; }
-.wl-active .wl-chip { animation: auth-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.8s forwards; }
+.wl-active .wl-chip { animation: auth-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wl-glow, .wl-ring { animation: none; }
-  .wl-visual, .wl-copy { opacity: 1; transform: none; transition: none; }
-  .wl-dash { stroke-dashoffset: 0; animation: none !important; }
-  .wl-pop, .wl-bar, .wl-grow { transform: none; animation: none !important; }
+  .logo-play *, .launch-logo, .opening-leave, .wl-enter { animation: none !important; }
+  .wl-bar, .wl-grow { transform: none; animation: none !important; }
   .wl-chip { opacity: 1; animation: none !important; }
 }
 

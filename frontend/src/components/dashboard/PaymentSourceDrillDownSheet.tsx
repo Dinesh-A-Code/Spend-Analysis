@@ -36,6 +36,15 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
     categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + tx.amount;
   });
 
+  // Who this app's money went to, biggest first
+  const byMerchant = new Map<string, { amount: number; count: number }>();
+  sourceTransactions.forEach((tx) => {
+    const name = tx.merchant || tx.description;
+    const m = byMerchant.get(name) ?? { amount: 0, count: 0 };
+    byMerchant.set(name, { amount: m.amount + tx.amount, count: m.count + 1 });
+  });
+  const topMerchants = [...byMerchant.entries()].sort((a, b) => b[1].amount - a[1].amount).slice(0, 5);
+
   const percentageOfTotal =
     totalPeriodSpend > 0 ? Math.round((totalSourceSpend / totalPeriodSpend) * 100) : 0;
 
@@ -126,7 +135,7 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
                 pie_chart
               </span>
               <span className="font-metadata text-metadata text-text-secondary">
-                {percentageOfTotal}% of {periodLabel.toLowerCase()} UPI spending
+                {percentageOfTotal}% of {periodLabel.toLowerCase()} spending
               </span>
             </div>
           </div>
@@ -179,11 +188,31 @@ export const PaymentSourceDrillDownSheet: React.FC<PaymentSourceDrillDownSheetPr
                     </span>
                     <span className="font-body-sm text-body-sm text-text-secondary">{cat}</span>
                     <span className="font-body-sm text-body-sm text-text-primary font-semibold ml-1">
-                      ₹{amount.toLocaleString('en-IN')}
+                      ₹{amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                     </span>
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Where the money went: only worth showing when the transactions need adding up */}
+          {sourceTransactions.length > byMerchant.size && (
+            <div className="mb-6">
+              <h3 className="font-headline-md text-headline-md font-semibold text-text-primary mb-3">Where it went</h3>
+              <ul className="bg-surface-container rounded-xl border border-border-subtle px-4 py-1">
+                {topMerchants.map(([name, m]) => (
+                  <li key={name} className="flex items-center justify-between gap-3 py-2.5 text-body-sm">
+                    <span className="min-w-0 truncate text-text-primary">
+                      {name}
+                      {m.count > 1 && <span className="text-text-secondary"> · {m.count} times</span>}
+                    </span>
+                    <span className="shrink-0 font-semibold text-text-primary">
+                      ₹{m.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

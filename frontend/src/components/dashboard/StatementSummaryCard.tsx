@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api.js';
 import { Amount } from '../common/Amount.js';
+import { SpendingByApp } from './SpendingByApp.js';
 import { CATEGORY_COLORS } from './categoryColors.js';
 import type { StatementSummary } from '../../types/index.js';
 
@@ -41,7 +42,7 @@ export const StatementSummaryCard: React.FC = () => {
         <span className="badge bg-pastel-blue shrink-0">From statement</span>
       </div>
 
-      <div className="mt-4 flex items-end justify-between gap-4">
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <p className="text-metadata text-text-secondary">Total spent</p>
           <p className="text-[28px] leading-9 font-semibold tracking-tight text-text-primary">
@@ -73,7 +74,15 @@ export const StatementSummaryCard: React.FC = () => {
         </div>
       )}
 
+      {summary.sources && summary.sources.length > 0 && (
+        <div className="mt-5">
+          <h3 className="mb-1 text-body-sm font-semibold text-text-primary">By UPI app</h3>
+          <SpendingByApp sources={summary.sources} />
+        </div>
+      )}
+
       <div className="mt-5 space-y-3">
+        <h3 className="text-body-sm font-semibold text-text-primary">By category</h3>
         {categories.map((c) => (
           <div key={c.category}>
             <div className="flex items-center justify-between text-body-sm">

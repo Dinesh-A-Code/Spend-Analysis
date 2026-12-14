@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseDate, parseAmount, parseCsv, sheetToRows, extractTransactions, pdfItemsToRows, StatementError,
+  parseDate, parseAmount, parseCsv, sheetToRows, extractTransactions, pdfItemsToRows, readStatement, parseStatementBytes, StatementError,
 } from '../services/statementParser.js';
 
 test('parseDate reads the common Indian bank formats, day first', () => {
@@ -121,4 +121,75 @@ test('PDF where each row is a single run of text (no separate cells)', () => {
     ['2025-04-05', 1000, 'Debit'],
   ]);
   assert.equal(tx[0].description, 'UPI-ZOMATO-zomato@ybl YESB-98765 wrapped text');
+});
+
+test('A bank that prints the date once a day: later rows of that day are kept, totals are not', () => {
+  const page = [
+    frag('Date', 20, 700), frag('Description', 90, 700), frag('Deposit', 300, 700), frag('Withdrawal', 380, 700), frag('Balance', 460, 700),
+    frag('18 Jun 19', 20, 680), frag('BALANCE FORWARD', 90, 680), frag('10,000.00', 460, 680),
+    frag('18 Jun 19', 20, 660), frag('ATM WITHDRAWAL', 90, 660), frag('1,500.00', 385, 660), frag('8,500.00', 460, 660),
+    frag('PURCHASE HOTEL', 90, 640), frag('500.00', 390, 640), frag('8,000.00', 460, 640),
+    frag('CREDIT OF INTEREST', 90, 620), frag('25.00', 305, 620), frag('8,025.00', 460, 620),
+    frag('All accounts', 90, 600), frag('2,025.00', 385, 600), frag('9,999.00', 460, 600),
+  ];
+  const { transactions, check, app } = readStatement(pdfItemsToRows(page));
+  assert.deepEqual(transactions.map((t) => [t.date, t.amount, t.type]), [
+    ['2019-06-18', 1500, 'Debit'], ['2019-06-18', 500, 'Debit'], ['2019-06-18', 25, 'Credit'],
+  ]);
+  assert.deepEqual(check, { compared: 2, matched: 2 });
+  assert.equal(app, null);
+});
+
+test('The running balance reveals a missing row', () => {
+  const rows = (lines: string[]) => sheetToRows(parseCsv(['Date,Narration,Withdrawal,Deposit,Balance', ...lines].join('\n')));
+  const whole = ['01/05/2025,A,100.00,,900.00', '02/05/2025,B,50.00,,850.00', '03/05/2025,C,,10.00,860.00'];
+  assert.deepEqual(readStatement(rows(whole)).check, { compared: 2, matched: 2 });
+  assert.deepEqual(readStatement(rows([...whole].reverse())).check, { compared: 2, matched: 2 }, 'newest first');
+  assert.deepEqual(readStatement(rows([whole[0], whole[2]])).check, { compared: 1, matched: 0 });
+});
+
+test('One column for money in and out, signed or marked Dr/Cr', () => {
+  const read = (csv: string) => extractTransactions(sheetToRows(parseCsv(csv))).map((t) => t.type);
+  assert.deepEqual(read('Date,Narration,Withdrawal (Dr)/ Deposit (Cr)\n01/05/2025,A,100.00(Dr)\n02/05/2025,B,50.00(Cr)'), ['Debit', 'Credit']);
+  assert.deepEqual(read('Date,Details,Debit/Credit\n01/05/2025,A,-100.00\n02/05/2025,B,+50.00'), ['Debit', 'Credit']);
+  assert.deepEqual(read('Date,Details,Amount\n01/05/2025,A,-100.00\n02/05/2025,B,50.00'), ['Debit', 'Credit'], 'no sign means money in when others carry a minus');
+});
+
+test('Google Pay and PhonePe statements name the app, the payee and the UPI reference', () => {
+  const gpay = readStatement(pdfItemsToRows([
+    frag('Transaction statement', 40, 800), frag('01 June 2026 - 30 June 2026', 40, 780), frag('₹245', 300, 780), frag('₹1,000', 420, 780),
+    frag('01 Jun, 2026', 40, 740), frag('Paid to Zepto Marketplace', 150, 740), frag('₹245', 500, 740),
+    frag('06:20 PM', 40, 728), frag('UPI Transaction ID: 615212345678', 150, 728), frag('Paid by Example Bank 0000', 150, 716),
+    frag('02 Jun, 2026', 40, 690), frag('Received from Ravi Kumar', 150, 690), frag('₹1,000', 500, 690),
+    frag('09:20 AM', 40, 678), frag('UPI Transaction ID: 615312345678', 150, 678), frag('Paid to Example Bank 0000', 150, 666),
+  ]));
+  assert.equal(gpay.app, 'Google Pay');
+  assert.deepEqual(gpay.transactions.map((t) => [t.date, t.description, t.amount, t.type, t.ref]), [
+    ['2026-06-01', 'Paid to Zepto Marketplace', 245, 'Debit', '615212345678'],
+    ['2026-06-02', 'Received from Ravi Kumar', 1000, 'Credit', '615312345678'],
+  ]);
+  assert.deepEqual(gpay.check, { compared: 2, matched: 2 });
+
+  const phonepe = readStatement(pdfItemsToRows([
+    frag('Transaction Statement for 9000000000', 40, 800), frag('Jun 01, 2026 - Jun 30, 2026', 40, 785),
+    frag('May 31, 2026', 40, 740), frag('Paid to YOGITHA FILLING STATION', 150, 740), frag('DEBIT', 400, 740), frag('₹101', 500, 740),
+    frag('07:26 pm', 40, 728), frag('Transaction ID T2605311926491470595875', 150, 728), frag('UTR No. 411867682797', 150, 716),
+  ]));
+  assert.equal(phonepe.app, 'PhonePe');
+  assert.deepEqual(phonepe.transactions.map((t) => [t.date, t.amount, t.ref]), [['2026-05-31', 101, '411867682797']]);
+});
+
+test('A bank statement that mentions Paytm or PhonePe is still a bank statement', () => {
+  const csv = 'Statement of account\nDate,Narration,Withdrawal,Deposit,Balance\n01/05/2025,UPI/Paytm/UTR No 512112345678/Transaction statement for May,100.00,,900.00';
+  assert.equal(readStatement(sheetToRows(parseCsv(csv)), 'statement.csv').app, null);
+});
+
+test('A file is read by what is inside it, whatever its name says', async () => {
+  const none = { pdf: () => Promise.reject(new Error('not a PDF')), xlsx: () => Promise.reject(new Error('not Excel')) };
+  const bytes = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+  const tsv = 'Address\t:\t12, MAIN ROAD, CHENNAI, INDIA\nTxn Date\tDescription\tDebit\tCredit\tBalance\n1 Apr 2025\tUPI "tea"\t20.00\t\t80.00';
+  assert.equal((await parseStatementBytes('sbi.xls', bytes(tsv), none)).transactions[0].description, 'UPI "tea"');
+  const html = '<table><tr><th>Date</th><th>Particulars</th><th>Debit</th><th>Credit</th></tr><tr><td>01/04/2025</td><td>Tea &amp; Co</td><td>20.00</td><td>&nbsp;</td></tr></table>';
+  assert.equal((await parseStatementBytes('bank.xls', bytes(html), none)).transactions[0].description, 'Tea & Co');
+  await assert.rejects(parseStatementBytes('photo.jpg', new Uint8Array([0xff, 0xd8, 0xff, 0, 0]).buffer, none), StatementError);
 });

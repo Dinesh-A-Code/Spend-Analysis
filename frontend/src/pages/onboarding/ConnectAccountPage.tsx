@@ -51,7 +51,7 @@ export const ConnectAccountPage: React.FC = () => {
             shield_with_heart
           </span>
           <h1 className="font-headline-md text-headline-md tracking-tight text-on-surface font-bold">
-            Spend Analysis
+            Traceit Money
           </h1>
         </div>
       </header>
@@ -162,7 +162,7 @@ export const ConnectAccountPage: React.FC = () => {
           </span>
           <span className="flex-1 min-w-0">
             <span className="block font-body-lg text-body-lg text-text-primary font-medium">Upload an old bank statement</span>
-            <span className="block font-body-sm text-body-sm text-text-secondary">See your past spending sorted by category. CSV, Excel or PDF.</span>
+            <span className="block font-body-sm text-body-sm text-text-secondary">See your past spending by UPI app and category. PDF, Excel or CSV.</span>
           </span>
           <span className="material-symbols-outlined text-text-secondary" aria-hidden="true">chevron_right</span>
         </button>

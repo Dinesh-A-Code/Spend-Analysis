@@ -17,6 +17,8 @@ import type {
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'spend_analysis_token';
+/** The date Home opened on last time (a date only, no amounts), so the next start can load faster. */
+export const LAST_DATE_KEY = 'traceit_last_open_date';
 
 /** An API failure. `status` is the HTTP status, or 0 when the server could not be reached. */
 export class ApiError extends Error {
@@ -47,6 +49,7 @@ class ApiService {
       localStorage.setItem(TOKEN_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(LAST_DATE_KEY);
     }
   }
 
@@ -139,7 +142,7 @@ class ApiService {
     } catch {
       // Tell the offline banner: the phone may report "online" while nothing can actually be reached
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('app:network-error'));
-      throw new ApiError("Can't reach Spend Analysis. Check your internet connection and try again.", 0);
+      throw new ApiError("Can't reach Traceit Money. Check your internet connection and try again.", 0);
     }
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('app:network-ok'));
 
@@ -273,22 +276,37 @@ class ApiService {
 
   /** Sends statement rows in small batches; resolves with the combined counts. */
   public async importStatement(
-    transactions: Array<{ date: string; description: string; amount: number; type: 'Debit' | 'Credit'; occurrence: number }>,
+    transactions: Array<{ date: string; description: string; amount: number; type: 'Debit' | 'Credit'; occurrence: number; ref?: string }>,
+    app: 'Google Pay' | 'PhonePe' | 'Paytm' | null,
     onProgress?: (done: number, total: number) => void
-  ): Promise<{ insertedCount: number; skippedDuplicates: number; invalidRows: number }> {
-    const BATCH = 300;
-    const total = { insertedCount: 0, skippedDuplicates: 0, invalidRows: 0 };
+  ): Promise<{ insertedCount: number; skippedDuplicates: number; appsMatched: number; invalidRows: number }> {
+    const BATCH = 200; // keeps each request well under the server's size limit
+    const total = { insertedCount: 0, skippedDuplicates: 0, appsMatched: 0, invalidRows: 0 };
+    const rows = transactions.map((t) => ({ ...t, description: t.description.slice(0, 200) }));
     for (let i = 0; i < transactions.length; i += BATCH) {
       const part = await this.request<typeof total>('/transactions/import', {
         method: 'POST',
-        body: JSON.stringify({ transactions: transactions.slice(i, i + BATCH) }),
+        body: JSON.stringify({ transactions: rows.slice(i, i + BATCH), ...(app ? { app } : {}) }),
       });
       total.insertedCount += part.insertedCount;
       total.skippedDuplicates += part.skippedDuplicates;
+      total.appsMatched += part.appsMatched ?? 0;
       total.invalidRows += part.invalidRows;
       onProgress?.(Math.min(i + BATCH, transactions.length), transactions.length);
     }
     return total;
+  }
+
+  /** Payments read from UPI app notifications on this phone. */
+  public async addPaymentAlerts(
+    payments: Array<{ app: string; amount: number; type: 'Debit' | 'Credit'; merchant: string; at: number; ref?: string }>
+  ): Promise<{ insertedCount: number; skippedDuplicates: number; invalidRows: number }> {
+    return this.request('/transactions/alerts', { method: 'POST', body: JSON.stringify({ payments }) });
+  }
+
+  /** Once the whole statement is saved: sets a starting plan from usual spending and brings insights up to date. */
+  public async finishImport(): Promise<{ planCreated: boolean }> {
+    return this.request<{ planCreated: boolean }>('/transactions/import/finish', { method: 'POST', body: '{}' });
   }
 
   public async getStatementSummary(): Promise<{ summary: StatementSummary | null }> {

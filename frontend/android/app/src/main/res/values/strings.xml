@@ -1,7 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Spend Analysis</string>
-    <string name="title_activity_main">Spend Analysis</string>
+    <string name="app_name">Traceit Money</string>
+    <string name="title_activity_main">Traceit Money</string>
     <string name="package_name">in.spendanalysis.app</string>
     <string name="custom_url_scheme">in.spendanalysis.app</string>
+    <string name="payment_alerts_label">Traceit Money payment alerts</string>
 </resources>

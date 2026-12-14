@@ -1,7 +1,7 @@
 ---
 name: capacitor-android-ops
 description: >-
-  Provides safe operational procedures for the Spend Analysis Capacitor Android
+  Provides safe operational procedures for the Traceit Money Capacitor Android
   application, including native project inspection, web asset synchronization,
   Android build preparation, Gradle troubleshooting, device verification, and
   production APK/AAB workflows while preserving the project's approved
@@ -12,7 +12,7 @@ description: >-
 
 ## 1. Architecture Overview
 
-Spend Analysis on Android operates as a hybrid native application combining a modern React/Vite client contained within a Capacitor Android WebView container, communicating exclusively over HTTPS with the production Render Express backend and Supabase PostgreSQL database.
+Traceit Money on Android operates as a hybrid native application combining a modern React/Vite client contained within a Capacitor Android WebView container, communicating exclusively over HTTPS with the production Render Express backend and Supabase PostgreSQL database.
 
 ```text
 +-------------------------------------------------------------------+
@@ -48,7 +48,7 @@ Spend Analysis on Android operates as a hybrid native application combining a mo
 - **Capacitor CLI**: `8.5.1`
 - **Capacitor Android**: `8.5.1`
 - **Application ID (`appId`)**: `in.spendanalysis.app`
-- **Application Name (`appName`)**: `Spend Analysis`
+- **Application Name (`appName`)**: `Traceit Money`
 - **Web Asset Directory (`webDir`)**: `dist`
 - **Production API Base URL**: `https://spend-analysis-fhs9.onrender.com/api`
 - **Min Android SDK**: `24` (Android 7.0 Nougat+)
@@ -69,7 +69,7 @@ When operating on the Android project:
    - Maintain the Account Aggregator sandbox consent model.
 3. **Application Identity Immutability**:
    - Never alter `applicationId` or `namespace` from `in.spendanalysis.app`.
-   - Never rename the application from `Spend Analysis`.
+   - Never rename the application from `Traceit Money`.
 4. **Dependency & Plugin Stability**:
    - Do not install additional Capacitor plugins (e.g., camera, filesystem, push notifications) without explicit requirement and approval.
    - Do not manually upgrade or downgrade Gradle, Android Gradle Plugin (AGP), or SDK compile versions outside approved phases.

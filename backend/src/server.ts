@@ -105,7 +105,7 @@ app.use(errorHandler);
 if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, '0.0.0.0', () => {
     const engine = db.isPostgres() ? 'Supabase PostgreSQL' : 'SQLite';
-    console.log(`[Spend Analysis Backend] Running on port ${PORT}`);
+    console.log(`[Traceit Money Backend] Running on port ${PORT}`);
     console.log(`[Database] Connected to ${engine}`);
   });
 }

@@ -1,4 +1,5 @@
 import { type Response } from 'express';
+import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { type AuthenticatedRequest } from '../middleware/auth.middleware.js';
 import { AccountService } from '../services/account.service.js';
 import { AAProviderRegistry } from '../services/aa/registry.js';
@@ -56,6 +57,7 @@ export class AccountController {
         institution_name,
         provider as AAProviderType | undefined
       );
+      await InsightsEngineService.refresh(userId);
 
       res.status(201).json({
         success: true,
@@ -90,6 +92,7 @@ export class AccountController {
       }
 
       const connectedAccount = await AccountService.connectMockAccount(userId, institution_name);
+      await InsightsEngineService.refresh(userId);
 
       res.status(201).json({
         success: true,
@@ -179,7 +182,7 @@ export class AccountController {
         success: true,
         data: {
           ...result,
-          message: 'All Spend Analysis financial transaction and account records have been permanently cleared for your profile.'
+          message: 'All Traceit Money financial transaction and account records have been permanently cleared for your profile.'
         }
       });
     } catch (error) {

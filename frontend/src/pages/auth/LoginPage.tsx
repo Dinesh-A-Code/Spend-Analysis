@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { AuthBackground, rise } from '../../components/auth/AuthBackground.js';
+import { Logo } from '../../components/brand/Logo.js';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -69,14 +70,10 @@ export const LoginPage: React.FC = () => {
           {/* Brand + welcome */}
           <div className="flex flex-col items-center text-center">
             <div className="auth-rise" style={rise(0)}>
-              <div className="auth-float w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-[0_10px_24px_-6px_rgba(17,17,19,0.35)]">
-                <span className="material-symbols-outlined icon-filled text-[28px]" aria-hidden="true">
-                  donut_large
-                </span>
-              </div>
+              <Logo tile className="auth-float w-16 h-16 rounded-[22.5%] shadow-[0_10px_24px_-8px_rgba(17,17,19,0.3)]" />
             </div>
             <p className="auth-rise mt-4 text-body-sm font-medium text-text-secondary" style={rise(1)}>
-              Spend Analysis
+              Traceit Money
             </p>
             <h1 className="auth-rise mt-1 text-[28px] leading-9 font-semibold tracking-tight" style={rise(2)}>
               Welcome back

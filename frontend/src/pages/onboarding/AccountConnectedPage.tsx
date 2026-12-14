@@ -20,7 +20,7 @@ export const AccountConnectedPage: React.FC = () => {
       {/* Top Wordmark */}
       <header className="w-full flex justify-center py-6 px-margin-mobile">
         <h1 className="font-headline-md text-headline-md text-text-primary tracking-tight font-bold">
-          Spend Analysis
+          Traceit Money
         </h1>
       </header>
 
@@ -40,7 +40,7 @@ export const AccountConnectedPage: React.FC = () => {
             Account connected
           </h2>
           <p className="font-body-lg text-body-lg text-text-secondary max-w-[280px]">
-            Your authorized financial account is now connected to Spend Analysis.
+            Your authorized financial account is now connected to Traceit Money.
           </p>
         </section>
 
@@ -143,7 +143,7 @@ export const AccountConnectedPage: React.FC = () => {
           <span className="material-symbols-outlined text-xl">arrow_forward</span>
         </button>
         <p className="font-metadata text-metadata text-text-secondary text-center px-4">
-          Spend Analysis only uses the financial information you authorized.
+          Traceit Money only uses the financial information you authorized.
         </p>
       </footer>
     </div>

@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { LaunchScreen } from '../brand/Logo.js';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 
@@ -11,7 +12,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const location = useLocation();
 
   if (isLoading) {
-    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
+    return <LaunchScreen />;
   }
 
   if (!isAuthenticated) {
@@ -28,7 +29,7 @@ export const PublicOnlyRoute: React.FC<ProtectedRouteProps> = ({ children }) => 
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
+    return <LaunchScreen />;
   }
 
   if (isAuthenticated) {

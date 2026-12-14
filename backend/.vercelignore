@@ -1,0 +1,6 @@
+.vercel
+.env*
+data
+dist
+node_modules
+src/tests

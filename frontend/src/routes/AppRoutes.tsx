@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { setSystemBarsDark } from '../services/systemBars.js';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { LaunchScreen } from '../components/brand/Logo.js';
+import { OpeningScreen, useOpening } from '../components/brand/OpeningScreen.js';
 import { ProtectedRoute, PublicOnlyRoute } from '../components/layout/ProtectedRoute.js';
 import { AppLayout } from '../components/layout/AppLayout.js';
 import { LoginPage } from '../pages/auth/LoginPage.js';
@@ -17,20 +17,33 @@ import { AIInsightsPage } from '../pages/insights/AIInsightsPage.js';
 import { WelcomePage } from '../pages/welcome/WelcomePage.js';
 import { ProfilePage } from '../pages/profile/ProfilePage.js';
 import { ImportStatementPage } from '../pages/statement/ImportStatementPage.js';
+import { PaymentAlertsPage } from '../pages/alerts/PaymentAlertsPage.js';
+import { PaymentAlertSync } from '../components/common/PaymentAlertSync.js';
 import { LegalPage } from '../pages/legal/LegalPage.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export const AppRoutes: React.FC = () => {
-  const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
-  const { pathname } = useLocation();
+  const { isAuthenticated, isLoading, connectionError } = useAuth();
+  const opening = useOpening({ isLoading, needsData: isAuthenticated && !connectionError });
 
-  // Dark system bars on the dark welcome/loading screens, light everywhere else.
-  const darkScreen = isLoading || (pathname === '/' && !isAuthenticated);
-  useEffect(() => setSystemBarsDark(darkScreen), [darkScreen]);
+  // The first screen is built underneath, so its data is already there when the logo leaves.
+  return (
+    <>
+      <PaymentAlertSync />
+      <AppScreens opened={opening.phase === 'done'} />
+      {opening.phase !== 'done' && (
+        <OpeningScreen animated={opening.animated} leaving={opening.phase === 'leaving'} onSkip={opening.skip} />
+      )}
+    </>
+  );
+};
+
+const AppScreens: React.FC<{ opened: boolean }> = ({ opened }) => {
+  const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
+  const welcome = <WelcomePage visible={opened} />;
 
   if (isLoading) {
-    // Plain background only: the login page then fades in over it.
-    return <div className="min-h-screen min-h-[100dvh] bg-[#0B0B0D]" />;
+    return <LaunchScreen />;
   }
 
   if (connectionError) {
@@ -40,7 +53,7 @@ export const AppRoutes: React.FC = () => {
           <span className="material-symbols-outlined text-4xl text-text-secondary" aria-hidden="true">
             cloud_off
           </span>
-          <h1 className="font-headline-md text-headline-md font-semibold">Can't reach Spend Analysis</h1>
+          <h1 className="font-headline-md text-headline-md font-semibold">Can't reach Traceit Money</h1>
           <p className="text-body-sm text-text-secondary">
             Check your internet connection. You're still signed in.
           </p>
@@ -62,7 +75,7 @@ export const AppRoutes: React.FC = () => {
       <Route
         path="/"
         element={
-          isAuthenticated ? <Navigate to="/dashboard" replace /> : <WelcomePage />
+          isAuthenticated ? <Navigate to="/dashboard" replace /> : welcome
         }
       />
 
@@ -123,6 +136,14 @@ export const AppRoutes: React.FC = () => {
       />
 
       <Route
+        path="/payment-alerts"
+        element={
+          <ProtectedRoute>
+            <PaymentAlertsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/import-statement"
         element={
           <ProtectedRoute>
@@ -153,7 +174,7 @@ export const AppRoutes: React.FC = () => {
       {/* Catch-all fallback */}
       <Route
         path="*"
-        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <WelcomePage />}
+        element={isAuthenticated ? <Navigate to="/dashboard" replace /> : welcome}
       />
     </Routes>
   );

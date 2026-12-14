@@ -5,6 +5,15 @@ import {
   type AccountMetadata
 } from './types.js';
 
+/** Example plans given before anything is known about how the user spends. */
+export const DEFAULT_BUDGETS: ReadonlyArray<readonly [string, number]> = [
+  ['Food', 4000],
+  ['Transport', 2000],
+  ['Shopping', 2500],
+  ['Bills', 2000],
+  ['Entertainment', 1500]
+];
+
 export class AAIngestionService {
   /**
    * Safely ingests normalized transactions with duplicate protection based primarily on stable
@@ -109,17 +118,10 @@ export class AAIngestionService {
   /**
    * Initializes standard budget envelopes if none are configured for the user.
    */
-  private static async ensureDefaultBudgets(userId: number): Promise<void> {
+  public static async ensureDefaultBudgets(userId: number): Promise<void> {
     const existingBudget = await db.queryOne<{ c: number }>('SELECT COUNT(*) as c FROM budgets WHERE user_id = $1', [userId]);
     if (Number(existingBudget?.c ?? 0) === 0) {
-      const defaultBudgets = [
-        ['Food', 4000.00],
-        ['Transport', 2000.00],
-        ['Shopping', 2500.00],
-        ['Bills', 2000.00],
-        ['Entertainment', 1500.00]
-      ];
-      for (const [cat, limit] of defaultBudgets) {
+      for (const [cat, limit] of DEFAULT_BUDGETS) {
         await db.query('INSERT INTO budgets (user_id, category, limit_amount) VALUES ($1, $2, $3)', [userId, cat, limit]);
       }
     }

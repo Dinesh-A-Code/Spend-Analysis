@@ -4,13 +4,13 @@ import React from 'react';
  * Privacy Policy and Terms of Service.
  *
  * DRAFT: written to match what the app does today (checked against the code
- * on 9 December 2026). It is not legal advice; because the app handles
+ * on 15 December 2026). It is not legal advice; because the app handles
  * financial data, have a lawyer review it before public launch, and update it
  * before enabling live Account Aggregator connections.
  *
  * Fill in every [TO FILL] value below.
  */
-export const LEGAL_LAST_UPDATED = '9 December 2026';
+export const LEGAL_LAST_UPDATED = '15 December 2026';
 
 const PUBLISHER = {
   name: '[TO FILL: your full name or registered company name]',
@@ -49,16 +49,17 @@ export const PrivacyPolicyContent: React.FC = () => (
   <div className="space-y-8">
     <Section title="1. Who we are">
       <P>
-        Spend Analysis is provided by {PUBLISHER.name}, {PUBLISHER.address} ("we", "us"). This policy
-        explains what information the Spend Analysis app collects, why, and the choices you have. It is
+        Traceit Money is provided by {PUBLISHER.name}, {PUBLISHER.address} ("we", "us"). This policy
+        explains what information the Traceit Money app collects, why, and the choices you have. It is
         written for users in India and follows the Digital Personal Data Protection Act, 2023.
       </P>
     </Section>
 
     <Section title="2. Demo status">
       <P>
-        Spend Analysis currently connects only to a <B>demo (sandbox) account connection</B>. It does not
-        access real bank accounts, and the transactions it shows are sample data. Before we enable real
+        Traceit Money's bank connection is currently a <B>demo (sandbox)</B>: it does not access real bank
+        accounts, and the transactions it adds are sample data. Statements you upload and live payments you
+        turn on are your own real data. Before we enable real
         bank connections through an Account Aggregator, we will update this policy and ask for your
         consent again.
       </P>
@@ -85,6 +86,16 @@ export const PrivacyPolicyContent: React.FC = () => (
             and spending category.
           </>,
           <>
+            <B>Statements you upload:</B> the file is read on your device. We receive each transaction's date,
+            description, amount and UPI reference, not the file or its password.
+          </>,
+          <>
+            <B>Live payments, only if you turn them on (Android):</B> the app reads payment notifications from
+            Google Pay, PhonePe and Paytm on your device. We receive the app used, the amount, the payee or
+            payer, the time and the UPI reference if shown. The notification's text stays on your device, and
+            notifications from all other apps are ignored.
+          </>,
+          <>
             <B>Information we create for you:</B> the spending plans you set and the insights we calculate
             from your transactions.
           </>,
@@ -103,7 +114,7 @@ export const PrivacyPolicyContent: React.FC = () => (
     <Section title="4. What we never ask for">
       <P>
         We <B>never</B> ask for or store your bank password, UPI PIN, card number, CVV or one-time passwords
-        (OTPs). If anyone asks for these in the name of Spend Analysis, do not share them.
+        (OTPs). If anyone asks for these in the name of Traceit Money, do not share them.
       </P>
     </Section>
 
@@ -117,7 +128,7 @@ export const PrivacyPolicyContent: React.FC = () => (
         ]}
       />
       <P>
-        Your transactions are analysed on Spend Analysis's servers. We do <B>not</B> sell or rent your
+        Your transactions are analysed on Traceit Money's servers. We do <B>not</B> sell or rent your
         personal data, and we do not use it for advertising.
       </P>
     </Section>
@@ -135,7 +146,7 @@ export const PrivacyPolicyContent: React.FC = () => (
       <List
         items={[
           <>
-            <B>Vercel</B> hosts the Spend Analysis server.
+            <B>Vercel</B> hosts the Traceit Money server.
           </>,
           <>
             <B>Supabase</B> hosts our database.
@@ -178,8 +189,12 @@ export const PrivacyPolicyContent: React.FC = () => (
             Data already stored stays until you delete it.
           </>,
           <>
+            <B>Turn off live payments</B> (Profile → Live payments → Turn off): the app stops reading
+            notifications. You can also remove its notification access in Android settings.
+          </>,
+          <>
             <B>Delete financial data</B> (Settings → Danger Zone): permanently removes your connected
-            accounts, transactions, spending plans and insights from Spend Analysis. It does not delete
+            accounts, transactions, spending plans and insights from Traceit Money. It does not delete
             anything held by your bank, UPI app or Account Aggregator.
           </>,
           <>
@@ -211,7 +226,7 @@ export const PrivacyPolicyContent: React.FC = () => (
     </Section>
 
     <Section title="12. Age limit">
-      <P>Spend Analysis is for people aged 18 and over. We do not knowingly collect data from children.</P>
+      <P>Traceit Money is for people aged 18 and over. We do not knowingly collect data from children.</P>
     </Section>
 
     <Section title="13. Changes to this policy">
@@ -235,19 +250,19 @@ export const TermsContent: React.FC = () => (
   <div className="space-y-8">
     <Section title="1. Agreement">
       <P>
-        These terms are an agreement between you and {PUBLISHER.name} ("we", "us") for using the Spend
-        Analysis app. By creating an account you agree to them and to our Privacy Policy.
+        These terms are an agreement between you and {PUBLISHER.name} ("we", "us") for using the Traceit
+        Money app. By creating an account you agree to them and to our Privacy Policy.
       </P>
     </Section>
 
-    <Section title="2. Who can use Spend Analysis">
+    <Section title="2. Who can use Traceit Money">
       <P>You must be at least 18 years old and able to enter into a binding contract under Indian law.</P>
     </Section>
 
-    <Section title="3. What Spend Analysis is, and is not">
+    <Section title="3. What Traceit Money is, and is not">
       <List
         items={[
-          'Spend Analysis helps you understand your spending: totals, categories, payment apps, trends, spending plans and insights.',
+          'Traceit Money helps you understand your spending: totals, categories, payment apps, trends, spending plans and insights.',
           'It is currently a demo that uses sample (sandbox) data, not your real bank accounts.',
           'It is not a bank, payment service or Account Aggregator, and it cannot move money.',
           <>
@@ -272,7 +287,7 @@ export const TermsContent: React.FC = () => (
     <Section title="5. Connecting accounts and consent">
       <P>
         Only connect accounts that belong to you. You can revoke consent at any time in Settings, and you can
-        delete the financial data stored in Spend Analysis separately. Neither action changes anything at
+        delete the financial data stored in Traceit Money separately. Neither action changes anything at
         your bank, UPI app or Account Aggregator.
       </P>
     </Section>
@@ -297,7 +312,7 @@ export const TermsContent: React.FC = () => (
     </Section>
 
     <Section title="8. Fees">
-      <P>Spend Analysis is currently free. We will tell you in advance before introducing any charges.</P>
+      <P>Traceit Money is currently free. We will tell you in advance before introducing any charges.</P>
     </Section>
 
     <Section title="9. Ownership">
@@ -309,7 +324,7 @@ export const TermsContent: React.FC = () => (
 
     <Section title="10. Ending your use">
       <P>
-        You can stop using Spend Analysis at any time, delete your financial data in Settings, and ask us to
+        You can stop using Traceit Money at any time, delete your financial data in Settings, and ask us to
         delete your account. We may suspend accounts that break these terms or put other users at risk.
       </P>
     </Section>

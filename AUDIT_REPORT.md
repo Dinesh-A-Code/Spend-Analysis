@@ -1,4 +1,4 @@
-# Spend Analysis: audit report
+# Traceit Money: audit report
 
 Date: 10 Dec 2026. Scope: moving the backend to Vercel, three product improvements, and a UX test pass.
 

@@ -46,11 +46,7 @@ export class BudgetController {
 
       // Budget limits feed the budget-violation and food-delivery rules, so the
       // insight feed must be regenerated or it keeps stale over-budget alerts.
-      try {
-        await InsightsEngineService.recalculateInsights(userId);
-      } catch (recalcError) {
-        console.error('[Budget] Insight recalculation failed:', recalcError);
-      }
+      await InsightsEngineService.refresh(userId);
 
       res.status(200).json({
         success: true,

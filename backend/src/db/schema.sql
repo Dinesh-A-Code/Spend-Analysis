@@ -1,4 +1,4 @@
--- Spend Analysis SQLite Database Schema
+-- Traceit Money SQLite Database Schema
 -- Master Specification: DESIGN-v3.md / AGENTS.md
 
 PRAGMA foreign_keys = ON;

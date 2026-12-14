@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { api, ApiError } from '../services/api.js';
+import { isConnectedBank } from '../services/accounts.js';
+import { turnOffAlerts } from '../services/paymentAlerts.js';
 import type { User, ConnectedAccount } from '../types/index.js';
 
 interface OnboardingTempState {
@@ -87,7 +89,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
 
     try {
-      const { user: profile } = await api.getMe();
+      // Together, not one after the other: each round trip adds about a second to startup
+      const [{ user: profile }] = await Promise.all([api.getMe(), refreshAccounts()]);
       setUser(profile);
       setOnboardingState((prev) => ({
         ...prev,
@@ -95,7 +98,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         monthlyIncome: profile.monthly_income ? String(profile.monthly_income) : prev.monthlyIncome,
         savingsTarget: profile.savings_target ? String(profile.savings_target) : prev.savingsTarget,
       }));
-      await refreshAccounts();
       setConnectionError(false);
     } catch (err) {
       // Only a rejected token ends the session. A network or server failure keeps
@@ -166,6 +168,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = async (): Promise<void> => {
     setIsLoading(true);
     try {
+      // The next person to log in on this phone must not receive these payments
+      await turnOffAlerts().catch(() => undefined);
       await api.logout();
     } finally {
       setUser(null);
@@ -195,7 +199,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const hasConnectedAccount = accounts.some((acc) => acc.consent_granted === 1);
-  const hasConnectedBank = accounts.some((acc) => acc.consent_granted === 1 && acc.provider_id !== 'statement');
+  const hasConnectedBank = accounts.some(isConnectedBank);
 
   return (
     <AuthContext.Provider

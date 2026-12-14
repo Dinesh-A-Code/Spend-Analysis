@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
+import { isConnectedBank } from '../../services/accounts.js';
+import { alertStatus, alertsSupported } from '../../services/paymentAlerts.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 
 /*
@@ -55,9 +57,15 @@ const MenuRow: React.FC<{ icon: string; label: string; onClick: () => void }> = 
 const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ notice, onEdit }) => {
   const { user, accounts, refreshAccounts, logout } = useAuth();
   // Only the bank connected right now is listed (one bank at most); an uploaded statement is not a bank
-  const connectedAccounts = accounts.filter((acc) => acc.consent_granted === 1 && acc.provider_id !== 'statement');
+  const connectedAccounts = accounts.filter(isConnectedBank);
   const hasStatement = accounts.some((acc) => acc.provider_id === 'statement');
   const navigate = useNavigate();
+  const [liveOn, setLiveOn] = useState(false);
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId === undefined) return;
+    alertStatus(userId).then((s) => setLiveOn(s.on && s.allowed)).catch(() => undefined);
+  }, [userId]);
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -186,7 +194,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
                     {confirming && (
                       <div role="alertdialog" aria-label={`Disconnect ${acc.institution_name}?`} className="mt-2 rounded-2xl bg-surface-container-high p-3 space-y-2">
                         <p className="text-body-sm text-text-primary">
-                          Disconnect {acc.institution_name}? Spend Analysis will stop receiving its transactions. Data
+                          Disconnect {acc.institution_name}? Traceit Money will stop receiving its transactions. Data
                           already saved stays until you delete it under Data &amp; privacy.
                         </p>
                         <div className="flex gap-2">
@@ -231,6 +239,25 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
             </button>
           )}
 
+          {alertsSupported() && (
+            <button
+              type="button"
+              onClick={() => go('/payment-alerts')}
+              className="mt-3 w-full flex items-center gap-3 rounded-2xl bg-surface-container-high px-3 py-3 text-left cursor-pointer active:scale-[0.98] transition-transform"
+            >
+              <span className="w-9 h-9 rounded-full bg-pastel-green flex items-center justify-center shrink-0" aria-hidden="true">
+                <span className="material-symbols-outlined text-[18px] text-[#166534]">bolt</span>
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-body-sm font-medium text-text-primary">Live payments</span>
+                <span className="block text-metadata text-text-secondary">
+                  {liveOn ? 'On: UPI payments are added as they happen' : 'Add UPI payments as they happen'}
+                </span>
+              </span>
+              <span className="material-symbols-outlined text-[18px] text-text-metadata" aria-hidden="true">chevron_right</span>
+            </button>
+          )}
+
           {/* Statement import sits right below the bank */}
           <button
             type="button"
@@ -243,7 +270,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
             <span className="flex-1 min-w-0">
               <span className="block text-body-sm font-medium text-text-primary">Import bank statement</span>
               <span className="block text-metadata text-text-secondary">
-                {hasStatement ? 'Add another CSV, Excel or PDF statement' : 'Upload an old CSV, Excel or PDF statement'}
+                {hasStatement ? 'Add another bank or UPI app statement' : 'Upload a bank or UPI app statement'}
               </span>
             </span>
             <span className="material-symbols-outlined text-[18px] text-text-metadata" aria-hidden="true">chevron_right</span>
@@ -264,7 +291,7 @@ const MainView: React.FC<{ notice: string | null; onEdit: () => void }> = ({ not
         <section className="ui-card rounded-3xl p-4" aria-labelledby="danger-heading">
           <h3 id="danger-heading" className="text-body-sm font-semibold text-status-error">Delete financial data</h3>
           <p className="mt-1 text-metadata text-text-secondary leading-relaxed">
-            Removes your transactions, budgets, insights and connected accounts from Spend Analysis. Your login stays, and your real bank records are not touched.
+            Removes your transactions, budgets, insights and connected accounts from Traceit Money. Your login stays, and your real bank records are not touched.
           </p>
           <button
             type="button"

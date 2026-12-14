@@ -46,7 +46,7 @@ export const ConsentPage: React.FC = () => {
           <span className="material-symbols-outlined text-2xl">arrow_back</span>
         </button>
         <div className="font-headline-md text-headline-md font-bold tracking-tight text-on-surface">
-          Spend Analysis
+          Traceit Money
         </div>
         <div className="w-10" />
       </header>
@@ -69,7 +69,7 @@ export const ConsentPage: React.FC = () => {
             Review your consent
           </h1>
           <p className="font-body-sm text-body-sm text-secondary">
-            Choose what financial information you want to share with Spend Analysis.
+            Choose what financial information you want to share with Traceit Money.
           </p>
         </section>
 
@@ -134,7 +134,7 @@ export const ConsentPage: React.FC = () => {
               <span>Why we need this</span>
             </h3>
             <p className="font-body-sm text-body-sm text-secondary">
-              Spend Analysis uses the authorized financial information to show your spending, budgets, trends, and personalized insights.
+              Traceit Money uses the authorized financial information to show your spending, budgets, trends, and personalized insights.
             </p>
           </div>
 
@@ -175,7 +175,7 @@ export const ConsentPage: React.FC = () => {
             <span>You stay in control</span>
           </h3>
           <p className="font-body-sm text-body-sm text-secondary">
-            You can revoke this consent later from Settings. Revoking consent stops future access. It does not automatically delete financial data already stored by Spend Analysis.
+            You can revoke this consent later from Settings. Revoking consent stops future access. It does not automatically delete financial data already stored by Traceit Money.
           </p>
           <div className="flex items-center gap-2 mt-2 bg-surface-container p-3 rounded-lg border border-border-subtle">
             <span className="material-symbols-outlined text-status-warning text-sm shrink-0">

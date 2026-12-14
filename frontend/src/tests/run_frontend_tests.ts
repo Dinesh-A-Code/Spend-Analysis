@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 console.log('\n========================================');
-console.log('   SPEND ANALYSIS FRONTEND TEST SUITE   ');
+console.log('   TRACEIT MONEY FRONTEND TEST SUITE   ');
 console.log('========================================\n');
 
 // 1. Navigation & Route Requirements

@@ -9,7 +9,10 @@ import { BudgetService } from '../services/budget.service.js';
 import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
 import { clientErrorMessage, BankAlreadyConnectedError } from '../utils/errors.js';
-import { StatementImportService, deriveMerchant, detectPaymentSource } from '../services/statementImport.service.js';
+import { StatementImportService } from '../services/statementImport.service.js';
+import { deriveMerchant, detectPaymentSource, findUpiReference } from '../services/narration.service.js';
+import { PaymentAlertsService } from '../services/paymentAlerts.service.js';
+import { todayInIndia } from '../utils/dates.js';
 import { ManualEntryService, ManualEntryError } from '../services/manualEntry.service.js';
 import jwt from 'jsonwebtoken';
 import { type Response } from 'express';
@@ -30,7 +33,7 @@ function assert(condition: boolean, testName: string, detail?: string): void {
 
 async function runTestSuite(): Promise<void> {
   console.log('\n========================================');
-  console.log('   SPEND ANALYSIS BACKEND TEST SUITE    ');
+  console.log('   TRACEIT MONEY BACKEND TEST SUITE    ');
   console.log('========================================\n');
 
   // Reset and seed database
@@ -515,10 +518,32 @@ async function runTestSuite(): Promise<void> {
   // -------------------------------------------------------------
   console.log('\n--- Statement Import ---');
   try {
-    assert(deriveMerchant('UPI/DR/412345678901/SWIGGY/YESB/swiggy@yesb/Payment') === 'SWIGGY', 'deriveMerchant reads the merchant from a slash-style UPI narration');
-    assert(deriveMerchant('UPI-ZOMATO-zomato@ybl-YESB0YBLUPI-412345-UPI') === 'ZOMATO', 'deriveMerchant reads the merchant from a dash-style UPI narration');
+    assert(deriveMerchant('UPI/DR/412345678901/SWIGGY/YESB/swiggy@yesb/Payment') === 'Swiggy', 'deriveMerchant reads the merchant from a slash-style UPI narration');
+    assert(deriveMerchant('UPI-ZOMATO-zomato@ybl-YESB0YBLUPI-412345-UPI') === 'Zomato', 'deriveMerchant reads the merchant from a dash-style UPI narration');
     assert(deriveMerchant('12345678') === 'Statement transaction', 'deriveMerchant falls back when there is no readable name');
-    assert(detectPaymentSource('UPI-RAVI-ravi@ybl-YESB') === 'PhonePe', 'detectPaymentSource recognises a PhonePe handle');
+    for (const [text, merchant] of [
+      ['TO TRANSFER-UPI/DR/533955868862/ZOMATO LIM/YESB/zomato-ord/UPI--', 'Zomato'],
+      ['UPI/533660322323/Payment from Ph/ravikumar.s91@okhdfcbank/HDFC BANK', 'Ravikumar'],
+      ['UPI/917600000011/ BILLDESKTEZ/BILLDESK.TNEB@ICICI/ICIC0000555/ 0000XX00TEST/UPI/', 'TNEB'],
+      ['UPI/917400000022/ 00000000000012345/KUMARMANI@OKSBI/ KUMARMANI S/SBIN0000001/MONTHLY PASS/', 'Kumarmani S'],
+      ['MMT/IMPS/533712345678/room rent/S RAMANATH/SBIN0000001', 'S Ramanath'],
+      ['POS 512967XXXXXX4021 CROMA ELECTRONICS', 'Croma'],
+      ['ATM WITHDRAWAL SELF-SWITCH AT NFS 10:20:30/916700000033', 'ATM cash'],
+      ['Paid to Sri Murugan Tea Stall · paytmqr281005@paytm', 'Sri Murugan Tea Stall']
+    ]) assert(deriveMerchant(text) === merchant, `deriveMerchant reads "${merchant}"`, deriveMerchant(text));
+
+    // The UPI ID belongs to whoever is paid, so it must never decide which app the user paid with
+    assert(detectPaymentSource('UPI-RAVI-ravi@ybl-YESB-412345678901-UPI') === 'Unknown/Other', 'A payee with a PhonePe UPI ID does not make it a PhonePe payment');
+    assert(detectPaymentSource('UPI/DR/412345678901/TEA STALL/PYTM/paytmqr281@paytm/UPI') === 'Unknown/Other', 'A Paytm shop QR does not make it a Paytm payment');
+    assert(detectPaymentSource('UPI-GOOGLE PLAY-playstore@axisbank-UTIB') === 'Unknown/Other', 'Buying from Google Play does not make it a Google Pay payment');
+    assert(detectPaymentSource('UPI-TEA STALL-paytmqr281@paytm-PYTM-412345678901-PAYMENT FROM PHONE') === 'PhonePe', "PhonePe's own remark is recognised even when the bank cuts it short");
+    assert(detectPaymentSource('UPI/SWIGGY/412345678901/Sent using Payt') === 'Paytm', "Paytm's own remark is recognised");
+    assert(detectPaymentSource('UPI/CR/412345678901/RAVI/HDFC/Payment from PhonePe', 'Credit') === 'Unknown/Other', "The sender's app is not the user's app");
+    assert(findUpiReference('UPI/917400000022/ 600000001/X@OKSBI/', '2019-06-23') === '917400000022', 'The UPI reference is found');
+    assert(findUpiReference('UPI-A-919876543210@ybl-000401504021-533512345678-UPI', '2025-12-01') === '533512345678', 'A phone or account number is not taken for the reference');
+    for (const [name, category] of [['Vijay Services', 'Other'], ['Coca Cola Vending', 'Other'], ['Steamboat Rental', 'Other'], ['Apollo Medical Stores', 'Health'], ['Amazon Prime', 'Subscriptions'], ['Jio Mart', 'Food'], ['Lakshmi Stores', 'Shopping'], ['Vi Prepaid', 'Bills']]) {
+      assert(CategorizationService.categorize(name) === category, `"${name}" is ${category}`, CategorizationService.categorize(name));
+    }
 
     const stmtUser = await AuthService.signup({ name: 'Statement User', email: 'statement.user@finance.in', password: 'mypassword123', phone: '9876543210' });
     const uid = stmtUser.user.id;
@@ -547,6 +572,35 @@ async function runTestSuite(): Promise<void> {
     assert(summary !== null && summary.categories.some((c) => c.category === 'Shopping'), 'Summary groups Amazon spending under Shopping');
     assert(summary !== null && summary.startDate === '2025-04-03' && summary.endDate === '2025-05-01', 'Summary reports the statement date range');
     assert(summary !== null && summary.monthly.length === 1 && summary.monthly[0].month === '2025-04', 'Summary lists only months that have spending');
+
+    // Bank statement and app statement of the same payments: stored once, with the app filled in
+    const both = (await AuthService.signup({ name: 'Two Files', email: 'two.files@finance.in', password: 'mypassword123', phone: '9876543210' })).user.id;
+    const bankRows = [
+      { date: '2026-07-03', description: 'UPI/DR/618412345678/SWIGGY/YESB/swiggy@ybl/UPI', amount: 320, type: 'Debit' as const },
+      { date: '2026-07-03', description: 'UPI/DR/618412345679/TEA STALL/PYTM/paytmqr28@paytm/UPI', amount: 20, type: 'Debit' as const },
+      { date: '2026-07-04', description: 'POS 512967XXXXXX4021 CROMA', amount: 999, type: 'Debit' as const }
+    ];
+    const appRows = [
+      { date: '2026-07-03', description: 'Paid to Swiggy', amount: 320, type: 'Debit' as const, ref: '618412345678' },
+      { date: '2026-07-05', description: 'Paid to Ola Cabs', amount: 150, type: 'Debit' as const, ref: '618612345670' }
+    ];
+    await StatementImportService.importRows(both, bankRows);
+    const merged = await StatementImportService.importRows(both, appRows, 'Google Pay');
+    assert(merged.insertedCount === 1 && merged.appsMatched === 1, "A payment in both the bank's and the app's statement is stored once", JSON.stringify(merged));
+    const mergedSummary = await StatementImportService.getSummary(both);
+    assert(mergedSummary?.totalSpent === 1489, 'Nothing is counted twice', `${mergedSummary?.totalSpent}`);
+    assert(mergedSummary?.sources[0].source === 'Google Pay' && mergedSummary.sources[0].amount === 470 && mergedSummary.sources[0].merchants[0].merchant === 'Swiggy',
+      'The summary shows spending through each app and where it went', JSON.stringify(mergedSummary?.sources));
+    assert(mergedSummary?.sources.reduce((n, s) => n + s.amount, 0) === mergedSummary?.totalSpent, 'Spending by app adds up to the total');
+    const bankAgain = await StatementImportService.importRows(both, bankRows);
+    assert(bankAgain.insertedCount === 0 && bankAgain.appsMatched === 0, 'Re-uploading the bank statement changes nothing');
+    assert((await StatementImportService.getSummary(both))?.sources[0].amount === 470, 'Re-uploading the bank statement keeps the known app');
+
+    // Rows saved by the older version carry a guessed app; uploading the file again corrects them
+    await db.query("UPDATE transactions SET payment_source = 'PhonePe', external_transaction_id = 'stmt:old' WHERE user_id = $1 AND amount = 20", [both]);
+    await StatementImportService.importRows(both, bankRows);
+    const repaired = await db.queryOne<{ payment_source: string }>('SELECT payment_source FROM transactions WHERE user_id = $1 AND amount = 20', [both]);
+    assert(repaired?.payment_source === 'Unknown/Other', 'A wrongly guessed app is corrected when the statement is uploaded again', repaired?.payment_source);
 
     // An uploaded statement is not a bank: a user can still connect one bank afterwards, but only one
     const bankAfterStatement = await AccountService.connectMockAccount(uid, 'HDFC Bank');
@@ -611,6 +665,120 @@ async function runTestSuite(): Promise<void> {
     assert(manualSyncRejected, 'The manual account cannot be synced like a bank');
   } catch (err) {
     assert(false, 'Manual entry tests failed', (err as Error).message);
+  }
+
+  // -------------------------------------------------------------
+  // LIVE PAYMENTS FROM UPI APP ALERTS
+  // -------------------------------------------------------------
+  console.log('\n--- Payment Alerts ---');
+  try {
+    let n = 20;
+    const newUser = async () => (await AuthService.signup({ name: 'Alert User', email: `alert.user${++n}@finance.in`, password: 'mypassword123', phone: `98765432${n}` })).user.id;
+    // Just now, so that a statement saved by these tests is always newer than the alerts; dates follow from it
+    const now = Date.now();
+    const day = todayInIndia(now - 60000);
+    const alert = (merchant: string, amount: number, over: object = {}) => ({ app: 'Google Pay', amount, type: 'Debit', merchant, at: now - 60000, ...over });
+    const bank = (description: string, amount: number, occurrence = 0, date = day) => ({ date, description, amount, type: 'Debit' as const, occurrence });
+    const all = (id: number) => db.queryAll<any>('SELECT * FROM transactions WHERE user_id = $1 ORDER BY id', [id]);
+
+    const a1 = await newUser();
+    const first = await PaymentAlertsService.add(a1, [alert('SWIGGY', 320), alert('Sharma Canteen', 20)], now);
+    let rows = await all(a1);
+    assert(first.insertedCount === 2 && rows[0].payment_source === 'Google Pay' && rows[0].merchant === 'Swiggy' && rows[0].category === 'Food', 'An alert becomes a transaction with its app, shop and category', JSON.stringify(rows[0]));
+    const again = await PaymentAlertsService.add(a1, [alert('SWIGGY', 320), alert('Sharma Canteen', 20)], now);
+    assert(again.insertedCount === 0 && again.skippedDuplicates === 2, 'Sending the same alerts again adds nothing');
+
+    const merged = await StatementImportService.importRows(a1, [
+      bank('UPI/612345678901/BHARATPE90123/Pay', 20), bank('UPI-SWIGGY-swiggy@icici-612345678902-UPI', 320), bank('ATM CASH 1234', 500)
+    ]);
+    rows = await all(a1);
+    assert(rows.length === 3 && merged.insertedCount === 1, 'A bank statement uploaded later does not count alert payments twice', `${rows.length} rows`);
+    assert(rows.filter((r: any) => r.payment_source === 'Google Pay').length === 2, 'The app learned from the alert is kept');
+    assert(rows.some((r: any) => r.merchant === 'Sharma Canteen' && r.external_transaction_id === 'upi:612345678901:D'), "The alert's shop name is kept and the bank's reference added");
+    const reupload = await StatementImportService.importRows(a1, [bank('UPI/612345678901/BHARATPE90123/Pay', 20), bank('ATM CASH 1234', 500)]);
+    assert(reupload.insertedCount === 0, 'Uploading that statement again adds nothing');
+    const summary = await StatementImportService.getSummary(a1);
+    assert(summary?.transactionCount === 3 && summary.totalSpent === 840, 'Matched payments appear in the statement summary', JSON.stringify([summary?.transactionCount, summary?.totalSpent]));
+    assert((await PaymentAlertsService.add(a1, [alert('Sharma Canteen', 20)], now)).insertedCount === 0, 'An alert re-sent after the statement still adds nothing');
+
+    const a2 = await newUser();
+    await PaymentAlertsService.add(a2, [alert('Uber', 120), alert('Raju Tea', 20), alert('Raju Tea', 20, { at: now - 30000 })], now);
+    const mixed = await StatementImportService.importRows(a2, [bank('UPI-ZOMATO-612345678911', 120), bank('UPI-UBER INDIA-612345678912', 120), bank('UPI-RAJU TEA-612345678913', 20), bank('UPI-RAJU TEA-612345678914', 20), bank('UPI-RAJU TEA-612345678915', 20)]);
+    rows = await all(a2);
+    assert(mixed.insertedCount === 2 && rows.length === 5, 'Equal amounts match one to one: 2 alerts and 3 teas in the bank make 3 teas', `${rows.length} rows`);
+    assert(rows.find((r: any) => r.external_transaction_id === 'upi:612345678912:D')?.merchant === 'Uber', 'Two payments of one amount are matched by name');
+
+    const a3 = await newUser();
+    await StatementImportService.importRows(a3, [bank('UPI/612345678921/Sharma Canteen/x', 45)]);
+    const late = await PaymentAlertsService.add(a3, [alert('Sharma Canteen', 45)], now);
+    rows = await all(a3);
+    assert(late.insertedCount === 0 && rows.length === 1 && rows[0].payment_source === 'Google Pay', 'An alert sent after the statement fills in the app instead of adding a payment');
+    const second = await PaymentAlertsService.add(a3, [alert('Sharma Canteen', 45, { at: now + 120000 })], now + 180000);
+    assert(second.insertedCount === 1, 'The same amount paid again after the statement was uploaded is a new payment');
+
+    const a4 = await newUser();
+    await PaymentAlertsService.add(a4, [alert('Ravi', 99, { ref: '612345678931' }), alert('Ravi', 99, { app: 'PhonePe' })], now);
+    await StatementImportService.importRows(a4, [{ ...bank('Paid to Ravi', 99), ref: '612345678931' }], 'Google Pay');
+    rows = await all(a4);
+    assert(rows.length === 2 && rows.filter((r: any) => r.payment_source === 'PhonePe').length === 1, "One app's statement never takes over another app's payment", JSON.stringify(rows.map((r: any) => [r.payment_source, r.external_transaction_id])));
+
+    const bad = await PaymentAlertsService.add(a4, [alert('X', -5), alert('X', 5, { app: 'BHIM' }), alert('X', 5, { at: now + 3600000 }), alert('X', 5, { at: 5 }), alert('X', 5, { type: 'Maybe' }), null as any], now);
+    assert(bad.invalidRows === 6 && bad.insertedCount === 0, 'Impossible alerts are refused', JSON.stringify(bad));
+    assert(todayInIndia(Date.parse('2026-12-14T20:00:00Z')) === '2026-12-15', 'A payment just after midnight in India gets the Indian date');
+    assert((await AccountService.connectMockAccount(a4, 'HDFC Bank')).consent_granted === 1, 'Payment alerts do not count as the one connected bank');
+  } catch (err) {
+    assert(false, 'Payment alert tests failed', (err as Error).stack);
+  }
+
+  // -------------------------------------------------------------
+  // CONTROLLING SPENDING DURING THE MONTH
+  // -------------------------------------------------------------
+  console.log('\n--- Month Pace & Insight Refresh ---');
+  try {
+    const pid = (await AuthService.signup({ name: 'Pace User', email: 'pace.user@finance.in', password: 'mypassword123', phone: '9876543212' })).user.id;
+    const DAY = '2026-12-10';
+    await db.query('DELETE FROM budgets WHERE user_id = $1', [pid]);
+    await BudgetService.setBudget(pid, 'Food', 1000);
+    const add = (date: string, amount: number, merchant = 'Swiggy') => ManualEntryService.add(pid, { date, amount, merchant }, DAY);
+    await add('2026-11-05', 200); await add('2026-11-10', 100); await add('2026-11-11', 5000);
+    await add('2026-12-01', 150); await add(DAY, 250);
+
+    const now = (await BudgetService.getBudgets(pid, DAY, DAY)).pace;
+    assert(now.is_current && now.days_left === 22, 'Days left include today (10 to 31 December)', `${now.days_left}`);
+    assert(now.daily_allowance === 27, 'Daily allowance is what is left split over the days left, rounded down (600 / 22)', `${now.daily_allowance}`);
+    assert(now.spent_to_day === 400 && now.last_month_spent_to_day === 300, 'Last month is compared up to the same day only', JSON.stringify(now));
+    const past = (await BudgetService.getBudgets(pid, '2026-11-11', DAY)).pace;
+    assert(!past.is_current && past.days_left === 0 && past.daily_allowance === 0, 'A finished month has no daily allowance');
+    const lastDay = (await BudgetService.getBudgets(pid, DAY, '2026-12-31')).pace;
+    assert(lastDay.days_left === 1 && lastDay.daily_allowance === 600, 'On the last day everything left can be spent');
+    const march = (await BudgetService.getBudgets(pid, '2026-03-31', '2026-03-31')).pace;
+    assert(march.month === '2026-03-01' && march.days_left === 1 && march.last_month_spent_to_day === 0, 'A 31st is compared with the end of a shorter month');
+    const jan = (await BudgetService.getBudgets(pid, '2027-01-10', '2027-01-10')).pace;
+    assert(jan.last_month_spent_to_day === 400, 'January is compared with December of the year before', `${jan.last_month_spent_to_day}`);
+
+    await add(DAY, 700);
+    const over = await BudgetService.getBudgets(pid, DAY, DAY);
+    assert(over.total_spent === 1100 && over.pace.daily_allowance === 0, 'Past the plan there is no allowance left');
+
+    await InsightsEngineService.refresh(pid, DAY);
+    const alert = (await InsightsEngineService.getInsights(pid)).find((i) => i.insight_text.includes('exceeded your'));
+    assert(!!alert && alert.insight_text.includes('100'), "Insights use the month of the user's own latest transaction", alert?.insight_text);
+    await InsightsEngineService.dismissInsight(pid, alert!.id);
+    await InsightsEngineService.refresh(pid, DAY);
+    const still = (await InsightsEngineService.getInsights(pid)).filter((i) => i.insight_text === alert!.insight_text && !i.is_dismissed);
+    assert(still.length === 0, 'A dismissed insight does not come back while its numbers are the same');
+    assert((await BudgetService.startFromUsualSpending(pid)) === false, 'A plan the user set is never replaced');
+    const uid = (await AuthService.signup({ name: 'Usual User', email: 'usual.user@finance.in', password: 'mypassword123', phone: '9876543213' })).user.id;
+    const spend = (date: string, amount: number) => ({ date, description: `UPI/DR/${date.replace(/\D/g, '')}1234/SWIGGY`, amount, type: 'Debit' as const, occurrence: 0 });
+    await StatementImportService.importRows(uid, [spend('2026-08-20', 9000), spend('2026-09-02', 1000), spend('2026-10-02', 2000), spend('2026-11-02', 1501), spend('2026-12-02', 90)]);
+    assert(await BudgetService.startFromUsualSpending(uid), 'The example plans are replaced after a statement upload');
+    const usual = (await BudgetService.getBudgets(uid, DAY, DAY)).categories;
+    assert(usual.length === 1 && usual[0].category === 'Food' && usual[0].limit_amount === 1600, 'The plan is the average of the last three complete months, rounded up to ₹100', JSON.stringify(usual.map((b) => [b.category, b.limit_amount])));
+
+    await add(DAY, 50); await InsightsEngineService.refresh(pid, DAY);
+    assert((await InsightsEngineService.getInsights(pid)).some((i) => i.insight_text.includes('150') && !i.is_dismissed), 'It returns when the numbers change');
+  } catch (err) {
+    assert(false, 'Month pace tests failed', (err as Error).message);
   }
 
   console.log('\n========================================');

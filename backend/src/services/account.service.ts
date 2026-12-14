@@ -50,7 +50,7 @@ export class AccountService {
     // One bank per user. An uploaded statement is not a bank, and a disconnected bank no longer counts.
     const activeBank = await db.queryOne<{ c: number }>(
       `SELECT COUNT(*) AS c FROM connected_accounts
-       WHERE user_id = $1 AND consent_granted = 1 AND provider_id NOT IN ('statement', 'manual')`,
+       WHERE user_id = $1 AND consent_granted = 1 AND provider_id NOT IN ('statement', 'manual', 'alerts')`,
       [userId]
     );
     if (Number(activeBank?.c ?? 0) > 0) {
@@ -160,7 +160,7 @@ export class AccountService {
       throw new Error('Connected account not found.');
     }
 
-    if (account.provider_id === 'statement' || account.provider_id === 'manual') {
+    if (['statement', 'manual', 'alerts'].includes(account.provider_id ?? '')) {
       throw new Error('This account cannot be synced. Upload a newer statement or add transactions by hand instead.');
     }
 

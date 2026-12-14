@@ -1,8 +1,8 @@
-# Spend Analysis — Antigravity CLI Implementation Instructions
+# Traceit Money — Antigravity CLI Implementation Instructions
 
 ## 0. Purpose of this file
 
-This file is the master implementation instruction for the Spend Analysis application.
+This file is the master implementation instruction for the Traceit Money application.
 
 The repository's `design/` directory contains the finalized Stitch visual references.
 The file:
@@ -28,13 +28,13 @@ IMPORTANT:
 
 Current implementation name:
 
-**Spend Analysis**
+**Traceit Money**
 
 A final branding/name pass may happen later. Do not spend implementation time changing old branding strings inside visual references unless required by the current task.
 
 ## Product vision
 
-Spend Analysis is an Indian personal-finance / spending-analysis application designed to help users understand their spending.
+Traceit Money is an Indian personal-finance / spending-analysis application designed to help users understand their spending.
 
 It is NOT merely an expense logger. Its purpose is to consolidate authorized financial transaction data and turn it into:
 - spending analysis
@@ -69,7 +69,7 @@ Primary market context:
 10. Implement clear consent revocation.
 11. Implement clear financial-data deletion.
 12. Consent revocation and data deletion are separate operations.
-13. Deleting Spend Analysis financial data must not be represented as deleting records at the bank/UPI provider/AA.
+13. Deleting Traceit Money financial data must not be represented as deleting records at the bank/UPI provider/AA.
 14. Financial data must be protected with secure authentication, secure API communication, and appropriate database protection.
 15. AI-generated numerical claims must be grounded in locally calculated data.
 16. If a future LLM produces a number that does not match verified local calculations, suppress the insight rather than showing an unverified number.
@@ -974,7 +974,7 @@ Data deletion:
 Settings
 → Delete/Clear Financial Data
 → confirmation
-→ delete Spend Analysis-stored financial records
+→ delete Traceit Money-stored financial records
 → log user out / return to appropriate initial state
 ```
 

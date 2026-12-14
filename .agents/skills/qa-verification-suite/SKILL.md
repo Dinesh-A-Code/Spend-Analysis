@@ -1,7 +1,7 @@
 ---
 name: qa-verification-suite
 description: >-
-  Provides the Spend Analysis project's regression-testing and verification
+  Provides the Traceit Money project's regression-testing and verification
   procedures, preserving the established 79-test backend suite, 79-point E2E
   QA suite, frontend checks, production builds, financial reconciliation,
   security checks, and deployment verification gates.
@@ -11,11 +11,11 @@ description: >-
 
 ## 1. Quality Gates & Regression Standards
 
-The Spend Analysis application enforces strict quality gates across all modifications. Every phase must achieve a 100% pass rate before work is considered complete.
+The Traceit Money application enforces strict quality gates across all modifications. Every phase must achieve a 100% pass rate before work is considered complete.
 
 ```text
 +-------------------------------------------------------------------------------+
-| Spend Analysis Verification Pipeline                                          |
+| Traceit Money Verification Pipeline                                          |
 |                                                                               |
 |  [1. Frontend Typecheck]  -->  tsc --noEmit (0 errors)                        |
 |  [2. Frontend Build]      -->  vite build (dist/ generated, clean assets)     |
@@ -117,7 +117,7 @@ When verifying the native Android build:
 1. **Launch & Packaging**:
    - App launches cleanly without crashing.
    - Package ID matches `in.spendanalysis.app`.
-   - App title displayed in launcher matches `Spend Analysis`.
+   - App title displayed in launcher matches `Traceit Money`.
 2. **Network & Backend Communication**:
    - Web assets load from local package (`capacitor://localhost`).
    - API calls reach `https://spend-analysis-fhs9.onrender.com/api` over HTTPS.

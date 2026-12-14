@@ -2,6 +2,9 @@ import { db } from '../db/database.js';
 import { type Category } from '../types/index.js';
 import { CategorizationService } from './categorization.service.js';
 import { TransactionService } from './transaction.service.js';
+import { ManualEntryService } from './manualEntry.service.js';
+import { DEFAULT_BUDGETS } from './aa/ingestion.service.js';
+import { todayInIndia } from '../utils/dates.js';
 
 export interface BudgetStatusItem {
   id: number;
@@ -16,15 +19,32 @@ export interface BudgetStatusItem {
   created_at: string;
 }
 
+/** How the month is going. Every figure is a plain sum or division, never a forecast. */
+export interface MonthPace {
+  /** First day of the month these figures are for, YYYY-MM-DD */
+  month: string;
+  /** False once the month is over: there is nothing left to control */
+  is_current: boolean;
+  /** Days left including today; 0 when the month is over */
+  days_left: number;
+  /** What can be spent each remaining day, today included, without passing the plan; 0 when already past it */
+  daily_allowance: number;
+  /** Latest day of the month with data, and the spending up to it this month and last month */
+  compared_to_day: number;
+  spent_to_day: number;
+  last_month_spent_to_day: number;
+}
+
 export interface BudgetOverview {
   total_budget: number;
   total_spent: number;
   total_variance: number;
   categories: BudgetStatusItem[];
+  pace: MonthPace;
 }
 
 export class BudgetService {
-  public static async getBudgets(userId: number, anchorDate: string = '2026-08-31'): Promise<BudgetOverview> {
+  public static async getBudgets(userId: number, anchorDate: string = '2026-08-31', today: string = todayInIndia()): Promise<BudgetOverview> {
     const { startDate = '2026-08-01', endDate = '2026-08-31' } = TransactionService.getDateRangeForPeriod('monthly', anchorDate);
 
     const rows = await db.queryAll<{
@@ -98,7 +118,85 @@ export class BudgetService {
       total_budget: Number(totalBudget.toFixed(2)),
       total_spent: Number(totalSpent.toFixed(2)),
       total_variance: Number((totalBudget - totalSpent).toFixed(2)),
-      categories
+      categories,
+      pace: await this.getPace(userId, anchorDate, today, totalBudget - totalSpent)
+    };
+  }
+
+  /**
+   * After a statement upload: replaces the example plans with what the user usually spends in each category, the
+   * average of their last three complete months rounded up to the next ₹100. Plans the user has changed are never
+   * touched. Returns whether the plans were set.
+   */
+  public static async startFromUsualSpending(userId: number): Promise<boolean> {
+    const current = await db.queryAll<{ category: string; limit_amount: number }>('SELECT category, limit_amount FROM budgets WHERE user_id = $1', [userId]);
+    const untouched =
+      current.length === 0 ||
+      (current.length === DEFAULT_BUDGETS.length &&
+        DEFAULT_BUDGETS.every(([category, limit]) => current.some((b) => b.category === category && Number(b.limit_amount) === limit)));
+    if (!untouched) return false;
+
+    const isoDay = db.isPostgres() ? "TO_CHAR(transaction_date, 'YYYY-MM-DD')" : 'SUBSTR(transaction_date, 1, 10)';
+    const rows = await db.queryAll<{ month: string; category: string; spent: number; first_day: string }>(
+      `SELECT SUBSTR(${isoDay}, 1, 7) as month, category, SUM(amount) as spent, MIN(${isoDay}) as first_day
+       FROM transactions WHERE user_id = $1 AND type = 'Debit'
+       GROUP BY SUBSTR(${isoDay}, 1, 7), category`,
+      [userId]
+    );
+    const months = [...new Set(rows.map((r) => r.month))].sort();
+    months.pop(); // the latest month may not be over
+    // A statement that begins mid-month holds only part of its first month
+    const firstDay = rows.map((r) => r.first_day).sort()[0];
+    if (months.length > 0 && firstDay?.startsWith(months[0]) && Number(firstDay.slice(8, 10)) > 5) months.shift();
+    const usual = months.slice(-3);
+    if (usual.length === 0) return false;
+
+    const plans = new Map<string, number>();
+    for (const r of rows) if (usual.includes(r.month)) plans.set(r.category, (plans.get(r.category) ?? 0) + Number(r.spent));
+
+    await db.query('DELETE FROM budgets WHERE user_id = $1', [userId]);
+    for (const [category, total] of plans) {
+      await db.query('INSERT INTO budgets (user_id, category, limit_amount) VALUES ($1, $2, $3)', [
+        userId,
+        category,
+        Math.ceil(total / usual.length / 100) * 100
+      ]);
+    }
+    return true;
+  }
+
+  private static async getPace(userId: number, anchorDate: string, today: string, left: number): Promise<MonthPace> {
+    const [year, month, day] = anchorDate.split('-').map(Number);
+    const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+    const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const monthStart = iso(year, month, 1);
+    const isCurrent = today.slice(0, 7) === anchorDate.slice(0, 7);
+    const daysLeft = isCurrent ? lastDay(year, month) - Number(today.slice(8, 10)) + 1 : 0;
+
+    const spentBetween = async (from: string, to: string) => {
+      const row = await db.queryOne<{ total: number }>(
+        `SELECT COALESCE(SUM(amount), 0) as total FROM transactions
+         WHERE user_id = $1 AND type = 'Debit' AND transaction_date >= $2 AND transaction_date <= $3`,
+        [userId, from, to]
+      );
+      return Number(Number(row?.total ?? 0).toFixed(2));
+    };
+    const prevStart = iso(year, month - 1, 1);
+    const prevDay = Math.min(day, lastDay(year, month - 1));
+    const [spentToDay, lastMonthToDay] = await Promise.all([
+      spentBetween(monthStart, anchorDate),
+      spentBetween(prevStart, `${prevStart.slice(0, 8)}${String(prevDay).padStart(2, '0')}`)
+    ]);
+
+    return {
+      month: monthStart,
+      is_current: isCurrent,
+      days_left: daysLeft,
+      // Rounded down, so spending it every day can never pass the plan
+      daily_allowance: daysLeft > 0 && left > 0 ? Math.floor(left / daysLeft) : 0,
+      compared_to_day: day,
+      spent_to_day: spentToDay,
+      last_month_spent_to_day: lastMonthToDay
     };
   }
 
@@ -118,7 +216,7 @@ export class BudgetService {
       DO UPDATE SET limit_amount = EXCLUDED.limit_amount
     `, [userId, category, limitAmount]);
 
-    const overview = await this.getBudgets(userId);
+    const overview = await this.getBudgets(userId, await ManualEntryService.anchorDate(userId));
     const updatedItem = overview.categories.find(c => c.category === category);
     if (!updatedItem) {
       throw new Error('Failed to retrieve updated budget item.');

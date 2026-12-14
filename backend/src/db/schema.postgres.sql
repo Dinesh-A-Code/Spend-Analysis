@@ -1,4 +1,4 @@
--- Spend Analysis PostgreSQL / Supabase Schema
+-- Traceit Money PostgreSQL / Supabase Schema
 -- Mirrors src/db/schema.sql (SQLite) for the production database.
 --
 -- Idempotent: every statement uses IF NOT EXISTS, so it is safe to apply on

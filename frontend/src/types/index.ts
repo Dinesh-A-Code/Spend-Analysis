@@ -103,7 +103,19 @@ export interface BudgetStatusItem {
   created_at: string;
 }
 
+export interface MonthPace {
+  month: string;
+  is_current: boolean;
+  days_left: number;
+  daily_allowance: number;
+  compared_to_day: number;
+  spent_to_day: number;
+  last_month_spent_to_day: number;
+}
+
 export interface BudgetOverview {
+  /** Absent from older servers */
+  pace?: MonthPace;
   total_budget: number;
   total_spent: number;
   total_variance: number;
@@ -168,6 +180,14 @@ export interface StatementSummary {
   totalSpent: number;
   totalIncome: number;
   categories: Array<{ category: Category; amount: number; count: number; percent: number }>;
+  /** Spending through each UPI app, with where that app's money went (absent from older servers) */
+  sources?: Array<{
+    source: PaymentSource;
+    amount: number;
+    count: number;
+    percent: number;
+    merchants: Array<{ merchant: string; amount: number; count: number }>;
+  }>;
   topMerchants: Array<{ merchant: string; amount: number; count: number }>;
   monthly: Array<{ month: string; spent: number }>;
 }

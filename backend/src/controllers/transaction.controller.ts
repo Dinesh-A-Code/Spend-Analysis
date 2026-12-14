@@ -5,6 +5,9 @@ import { type PaymentSource, type Category, type TransactionType, type Period } 
 import { isValidDate, isValidPeriod } from '../utils/validation.js';
 import { clientErrorMessage } from '../utils/errors.js';
 import { StatementImportService, MAX_ROWS_PER_IMPORT } from '../services/statementImport.service.js';
+import { PaymentAlertsService, MAX_ALERTS_PER_SYNC } from '../services/paymentAlerts.service.js';
+import { BudgetService } from '../services/budget.service.js';
+import { InsightsEngineService } from '../services/insights_engine.service.js';
 import { ManualEntryService, ManualEntryError } from '../services/manualEntry.service.js';
 
 export class TransactionController {
@@ -12,6 +15,7 @@ export class TransactionController {
   public static async addManual(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const transaction = await ManualEntryService.add(req.user!.userId, req.body ?? {});
+      await InsightsEngineService.refresh(req.user!.userId);
       res.status(201).json({ success: true, data: { transaction } });
     } catch (error) {
       if (error instanceof ManualEntryError) {
@@ -44,10 +48,43 @@ export class TransactionController {
         res.status(400).json({ success: false, error: `Send at most ${MAX_ROWS_PER_IMPORT} transactions at a time.` });
         return;
       }
-      const result = await StatementImportService.importRows(req.user!.userId, rows);
+      // Set only when the file was downloaded from that UPI app, so every payment in it was made there
+      const app = req.body?.app ?? null;
+      if (app !== null && !['Google Pay', 'PhonePe', 'Paytm'].includes(app)) {
+        res.status(400).json({ success: false, error: 'Unknown UPI app.' });
+        return;
+      }
+      const result = await StatementImportService.importRows(req.user!.userId, rows, app);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to import the statement.') });
+    }
+  }
+
+  /** POST /transactions/alerts: payments the phone read from UPI app notifications, with the user's permission. */
+  public static async addAlerts(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const payments = req.body?.payments;
+      if (!Array.isArray(payments) || payments.length === 0 || payments.length > MAX_ALERTS_PER_SYNC) {
+        res.status(400).json({ success: false, error: `Send between 1 and ${MAX_ALERTS_PER_SYNC} payments.` });
+        return;
+      }
+      const result = await PaymentAlertsService.add(req.user!.userId, payments);
+      if (result.insertedCount > 0) await InsightsEngineService.refresh(req.user!.userId);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to save your payments.') });
+    }
+  }
+
+  /** POST /transactions/import/finish: called once after the last batch, when the whole statement can be looked at. */
+  public static async finishImport(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const planCreated = await BudgetService.startFromUsualSpending(req.user!.userId);
+      await InsightsEngineService.refresh(req.user!.userId);
+      res.status(200).json({ success: true, data: { planCreated } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: clientErrorMessage(error, 'Failed to update your plan and insights.') });
     }
   }
 

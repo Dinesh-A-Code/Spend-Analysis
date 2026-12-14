@@ -8,6 +8,7 @@ import { SpendingLineChart } from '../../components/dashboard/SpendingLineChart.
 import { Amount } from '../../components/common/Amount.js';
 import { CATEGORY_COLORS } from '../../components/dashboard/categoryColors.js';
 import { StatementSummaryCard } from '../../components/dashboard/StatementSummaryCard.js';
+import { MonthPaceNote } from '../../components/dashboard/MonthPaceNote.js';
 import { BellButton } from '../../components/notifications/NotificationPanel.js';
 import { useCloseOnBack } from '../../services/backButton.js';
 import { useAnchorDate, todayIso } from '../../services/anchorDate.js';
@@ -18,6 +19,7 @@ import type {
   PaymentSource,
   UPISpendingAnalysisResponse,
   AIInsight,
+  BudgetOverview,
   BudgetPlanComparison,
 } from '../../types/index.js';
 
@@ -27,6 +29,7 @@ export const DashboardPage: React.FC = () => {
   const [period, setPeriod] = useState<Period>('daily');
   const [analyticsData, setAnalyticsData] = useState<UPISpendingAnalysisResponse | null>(null);
   const [insights, setInsights] = useState<AIInsight[]>([]);
+  const [budget, setBudget] = useState<BudgetOverview | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<boolean>(false);
   const anchor = useAnchorDate();
@@ -46,12 +49,14 @@ export const DashboardPage: React.FC = () => {
     try {
       setIsLoading(true);
       setLoadError(false);
-      const [upiResponse, insightsResponse] = await Promise.all([
+      const [upiResponse, insightsResponse, budgetResponse] = await Promise.all([
         api.getUPIAnalysis(period, anchor),
         api.getInsights(),
+        api.getBudgets(anchor).catch(() => null), // Home still works without the plan note
       ]);
 
       setAnalyticsData(upiResponse);
+      setBudget(budgetResponse);
       setInsights(insightsResponse.insights.filter((i) => !i.is_dismissed));
       // Warm the other main screens so switching tabs is instant
       api.prefetchMainScreens(anchor);
@@ -255,6 +260,18 @@ export const DashboardPage: React.FC = () => {
         </section>
 
         <div className="px-margin-mobile space-y-4">
+          {/* This month's plan: only while there is still time to act on it */}
+          {budget?.pace?.is_current && budget.total_budget > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/budget')}
+              className="ui-card w-full p-5 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
+            >
+              <MonthPaceNote overview={budget} />
+              <span className="material-symbols-outlined text-text-secondary" aria-hidden="true">chevron_right</span>
+            </button>
+          )}
+
           <StatementSummaryCard />
 
           {/* Where you paid */}
